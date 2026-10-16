@@ -1,0 +1,27 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# env (commit only .example.env)
+.env*
+!.example.env
+
+# supabase local
+supabase/.branches/
+supabase/.temp/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# client data — never commit raw exports
+data/raw/
+*.xlsx
+*.csv
