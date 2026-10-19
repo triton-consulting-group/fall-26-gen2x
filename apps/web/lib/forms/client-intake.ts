@@ -29,17 +29,17 @@ export const TIMELINE_OPTIONS = [
   { value: "exploring", label: "Just exploring" },
 ] as const satisfies readonly Option[];
 
-const values = <T extends readonly Option[]>(options: T) =>
+export const values = <T extends readonly Option[]>(options: T) =>
   options.map((o) => o.value) as [T[number]["value"], ...T[number]["value"][]];
 
-const required = (label: string, max: number) =>
+export const required = (label: string, max: number) =>
   z
     .string({ error: `${label} is required.` })
     .trim()
     .min(1, `${label} is required.`)
     .max(max, `${label} must be ${max} characters or fewer.`);
 
-const pick = (message: string, options: readonly Option[]) => z.enum(values(options), { error: message });
+export const pick = (message: string, options: readonly Option[]) => z.enum(values(options), { error: message });
 
 export const clientIntakeSchema = z.object({
   contact_name: required("Name", 120),

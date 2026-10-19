@@ -115,3 +115,48 @@ export function SelectField({
     </Field>
   );
 }
+
+export function CheckboxGroupField({
+  options,
+  defaultValues = [],
+  ...props
+}: Omit<BaseProps, "defaultValue"> & { options: readonly { value: string; label: string }[]; defaultValues?: string[] }) {
+  const { name, label, required, hint, errors } = props;
+  const hasError = !!errors?.length;
+  return (
+    <fieldset
+      aria-invalid={hasError}
+      aria-describedby={describedBy(name, hint, errors)}
+      className="flex flex-col gap-1.5"
+    >
+      <legend className="mb-1.5 text-sm font-medium">
+        {label}
+        {required ? <span className="text-red-600"> *</span> : <span className="text-foreground/50"> (optional)</span>}
+      </legend>
+      {hint && (
+        <p id={`${name}-hint`} className="text-sm text-foreground/60">
+          {hint}
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-start gap-2 text-base">
+            <input
+              type="checkbox"
+              name={name}
+              value={o.value}
+              defaultChecked={defaultValues.includes(o.value)}
+              className="mt-1 size-4 accent-foreground"
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {hasError && (
+        <p id={`${name}-error`} className="text-sm text-red-600">
+          {errors[0]}
+        </p>
+      )}
+    </fieldset>
+  );
+}
