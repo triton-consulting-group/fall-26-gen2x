@@ -42,20 +42,13 @@ const required = (label: string, max: number) =>
 const pick = (message: string, options: readonly Option[]) => z.enum(values(options), { error: message });
 
 export const clientIntakeSchema = z.object({
-  name: required("Name", 120),
-  company: required("Company", 160),
+  contact_name: required("Name", 120),
+  company_name: required("Company", 160),
   email: z
     .string({ error: "Email is required." })
     .trim()
     .toLowerCase()
     .pipe(z.email("Please enter a valid email address.")),
-  phone: z
-    .string()
-    .trim()
-    .max(40, "Phone number is too long.")
-    .refine((v) => v === "" || /^[+\d\s().-]{7,}$/.test(v), "Please enter a valid phone number.")
-    .optional()
-    .transform((v) => (v ? v : null)),
   industry: pick("Please choose an industry.", INDUSTRY_OPTIONS),
   project_scope: required("Project scope", 4000),
   budget_range: pick("Please choose a budget range.", BUDGET_OPTIONS),

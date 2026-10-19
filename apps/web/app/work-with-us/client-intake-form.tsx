@@ -37,12 +37,9 @@ export function ClientIntakeForm() {
 
       <fieldset className="flex flex-col gap-5">
         <legend className="mb-4 text-lg font-semibold">About you</legend>
-        <TextField name="name" label="Full name" required autoComplete="name" errors={errors.name} defaultValue={values.name} />
-        <TextField name="company" label="Company" required autoComplete="organization" errors={errors.company} defaultValue={values.company} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <TextField name="email" type="email" label="Work email" required autoComplete="email" errors={errors.email} defaultValue={values.email} />
-          <TextField name="phone" type="tel" label="Phone" autoComplete="tel" errors={errors.phone} defaultValue={values.phone} />
-        </div>
+        <TextField name="contact_name" label="Full name" required autoComplete="name" errors={errors.contact_name} defaultValue={values.contact_name} />
+        <TextField name="company_name" label="Company" required autoComplete="organization" errors={errors.company_name} defaultValue={values.company_name} />
+        <TextField name="email" type="email" label="Work email" required autoComplete="email" errors={errors.email} defaultValue={values.email} />
         <SelectField name="industry" label="Industry" required options={INDUSTRY_OPTIONS} errors={errors.industry} defaultValue={values.industry} />
       </fieldset>
 
