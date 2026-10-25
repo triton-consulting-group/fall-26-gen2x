@@ -103,7 +103,7 @@ export function SelectField({
         aria-describedby={describedBy(name, hint, errors)}
         className={control}
       >
-        <option value="" disabled>
+        <option value="" disabled={required}>
           {placeholder}
         </option>
         {options.map((o) => (

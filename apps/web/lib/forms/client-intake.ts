@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** A dropdown option: `value` is what we store, `label` is what people see. */
-export type Option = { value: string; label: string };
+import { email, optionalText, requiredPick, requiredText, type Option } from "./shared";
 
 export const INDUSTRY_OPTIONS = [
   { value: "biotech", label: "Biotech" },
@@ -29,38 +27,20 @@ export const TIMELINE_OPTIONS = [
   { value: "exploring", label: "Just exploring" },
 ] as const satisfies readonly Option[];
 
-export const values = <T extends readonly Option[]>(options: T) =>
-  options.map((o) => o.value) as [T[number]["value"], ...T[number]["value"][]];
+// Keys match the columns of the Supabase `clients` table.
 
-export const required = (label: string, max: number) =>
-  z
-    .string({ error: `${label} is required.` })
-    .trim()
-    .min(1, `${label} is required.`)
-    .max(max, `${label} must be ${max} characters or fewer.`);
-
-export const pick = (message: string, options: readonly Option[]) => z.enum(values(options), { error: message });
-
-export const clientIntakeSchema = z.object({
-  contact_name: required("Name", 120),
-  company_name: required("Company", 160),
-  email: z
-    .string({ error: "Email is required." })
-    .trim()
-    .toLowerCase()
-    .pipe(z.email("Please enter a valid email address.")),
-  industry: pick("Please choose an industry.", INDUSTRY_OPTIONS),
-  project_scope: required("Project scope", 4000),
-  budget_range: pick("Please choose a budget range.", BUDGET_OPTIONS),
-  timeline: pick("Please choose a timeline.", TIMELINE_OPTIONS),
-  technical_requirements: z
-    .string()
-    .trim()
-    .max(4000, "Technical requirements must be 4000 characters or fewer.")
-    .optional()
-    .transform((v) => (v ? v : null)),
+/** Intro client form (/work-with-us): first contact, before a project exists. */
+export const clientIntroSchema = z.object({
+  company_name: requiredText("Company", 160),
+  contact_name: requiredText("Name", 120),
+  email: email(),
+  industry: requiredPick("Please choose an industry.", INDUSTRY_OPTIONS),
 });
 
-export type ClientIntake = z.output<typeof clientIntakeSchema>;
-export type ClientIntakeField = keyof z.input<typeof clientIntakeSchema>;
-export type FieldErrors = Partial<Record<ClientIntakeField, string[]>>;
+/** Detailed client form (/work-with-us/project-details): sent later, once a lead has a project. */
+export const clientDetailsSchema = clientIntroSchema.extend({
+  project_scope: requiredText("Project scope", 4000),
+  budget_range: requiredPick("Please choose a budget range.", BUDGET_OPTIONS),
+  timeline: requiredPick("Please choose a timeline.", TIMELINE_OPTIONS),
+  technical_requirements: optionalText("Technical requirements", 4000),
+});
