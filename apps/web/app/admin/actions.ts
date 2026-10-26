@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdminDb } from "@/lib/admin/db";
+import { expertiseToDb } from "@/lib/admin/schema";
 import {
   adminClientSchema,
   adminIntroSchema,
@@ -64,7 +65,10 @@ export async function updatePartnerAction(id: string, _prev: AdminFormState, for
   if (!parsed.success) return invalid(parsed.error);
 
   const db = await requireAdminDb();
-  const { error } = await db.from("partners").update(parsed.data).eq("id", id);
+  const { error } = await db
+    .from("partners")
+    .update({ ...parsed.data, expertise: expertiseToDb(parsed.data.expertise) })
+    .eq("id", id);
   if (error) return failed("update partner", error);
 
   revalidatePath("/admin", "layout");

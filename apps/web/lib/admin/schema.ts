@@ -23,7 +23,7 @@ export const PARTNER_STATUSES = [
 ] as const satisfies readonly Option[];
 
 export const MATCH_STATUSES = [
-  { value: "pending", label: "Awaiting review" },
+  { value: "suggested", label: "Awaiting review" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
 ] as const satisfies readonly Option[];
@@ -81,7 +81,7 @@ export type MatchRow = {
   id: string;
   client_id: string;
   partner_id: string;
-  run_id: string | null;
+  run_id: string;
   fit_score: number | null;
   match_rationale: string | null;
   status: MatchStatus;
@@ -99,6 +99,19 @@ export type IntroductionRow = {
   referral_fee: number | null;
   created_at: string;
 };
+
+/**
+ * partners.expertise is a text column, so the list of expertise values is stored comma-separated.
+ * Convert at the database boundary; the app works with string[].
+ */
+export function expertiseToDb(values: readonly string[]) {
+  return values.length ? values.join(",") : null;
+}
+
+export function expertiseFromDb(value: string | string[] | null | undefined): string[] {
+  if (Array.isArray(value)) return value;
+  return value ? value.split(",").map((v) => v.trim()).filter(Boolean) : [];
+}
 
 /** Label for a stored option value, falling back to the raw value. */
 export function labelFor(options: readonly Option[], value: string | null | undefined) {

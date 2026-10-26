@@ -1,7 +1,7 @@
 -- Core Match.Bio tables, as described in the team's architecture doc.
 -- The shared Supabase project already has these (created in the dashboard), so every statement
 -- here is "if not exists": running it there changes nothing, and running it on a fresh or local
--- database creates the same structure. Column types are best guesses; align with the live tables.
+-- database creates the same structure. Columns match the live tables as of 2026-10-26.
 
 create table if not exists public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -22,7 +22,7 @@ create table if not exists public.partners (
   company_name text not null,
   contact_name text not null,
   email text not null,
-  expertise text[],
+  expertise text, -- comma-separated expertise values
   capabilities text,
   availability text,
   preferred_deal_size text,
@@ -44,10 +44,10 @@ create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients (id) on delete cascade,
   partner_id uuid not null references public.partners (id) on delete cascade,
-  run_id uuid references public.match_runs (id) on delete set null,
+  run_id uuid not null references public.match_runs (id) on delete cascade,
   fit_score numeric,
   match_rationale text,
-  status text not null default 'pending',
+  status text not null default 'suggested',
   created_at timestamptz not null default now()
 );
 

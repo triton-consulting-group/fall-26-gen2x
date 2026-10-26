@@ -2,7 +2,7 @@ import "server-only";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
 import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
 import { requireAdminDb } from "./db";
-import { labelFor, PARTNER_STATUSES, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
+import { expertiseFromDb, labelFor, PARTNER_STATUSES, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
 export type DashboardKpi = {
   id: "new-leads" | "matches-to-review" | "overdue-follow-ups" | "open-gaps" | "partner-applications";
@@ -105,7 +105,7 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
 
   const newLeads = clients.filter((c) => c.status === "new" && daysSince(c.created_at, now) < 7);
 
-  const pendingMatches = matches.filter((m) => m.status === "pending");
+  const pendingMatches = matches.filter((m) => m.status === "suggested");
 
   const overdue = intros.filter(
     (i) => i.sent_at && (!i.outcome || i.outcome === "in_progress") && daysSince(i.sent_at, now) >= FOLLOW_UP_DAYS,
@@ -162,7 +162,7 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
     partnerApplications: partners.slice(0, 5).map((p) => ({
       id: p.id,
       companyName: p.company_name,
-      summary: (p.expertise ?? []).map((e) => labelFor(EXPERTISE_OPTIONS, e)).join(", ") || "No expertise listed",
+      summary: expertiseFromDb(p.expertise).map((e) => labelFor(EXPERTISE_OPTIONS, e)).join(", ") || "No expertise listed",
       status: labelFor(PARTNER_STATUSES, p.status),
     })),
   };

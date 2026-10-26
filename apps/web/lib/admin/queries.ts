@@ -1,12 +1,17 @@
 import "server-only";
 import { requireAdminDb } from "./db";
-import type { ClientRow, IntroductionRow, MatchRow, PartnerRow } from "./schema";
+import { expertiseFromDb, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
 export type MatchWithPartner = MatchRow & { partner: Pick<PartnerRow, "id" | "company_name" | "expertise"> | null };
 export type MatchWithClient = MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null };
 export type IntroWithMatch = IntroductionRow & {
   match: (MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null; partner: Pick<PartnerRow, "id" | "company_name"> | null }) | null;
 };
+
+/** Normalize a partners row read from the database (expertise is stored as text). */
+function partnerFromDb<T extends { expertise?: unknown } | null>(row: T): T {
+  return row ? { ...row, expertise: expertiseFromDb(row.expertise as string | null) } : row;
+}
 
 function unwrap<T>(res: { data: unknown; error: unknown }): T {
   if (res.error) throw res.error;
@@ -31,14 +36,14 @@ export async function getClient(id: string) {
   ]);
   return {
     client: unwrap<ClientRow | null>(client),
-    matches: unwrap<MatchWithPartner[]>(matches),
+    matches: unwrap<MatchWithPartner[]>(matches).map((m) => ({ ...m, partner: partnerFromDb(m.partner) })),
     introducedMatchIds: new Set(unwrap<{ match_id: string }[]>(intros).map((i) => i.match_id)),
   };
 }
 
 export async function listPartners() {
   const db = await requireAdminDb();
-  return unwrap<PartnerRow[]>(await db.from("partners").select("*").order("created_at", { ascending: false }));
+  return unwrap<PartnerRow[]>(await db.from("partners").select("*").order("created_at", { ascending: false })).map(partnerFromDb);
 }
 
 export async function getPartner(id: string) {
@@ -51,7 +56,7 @@ export async function getPartner(id: string) {
       .eq("partner_id", id)
       .order("created_at", { ascending: false }),
   ]);
-  return { partner: unwrap<PartnerRow | null>(partner), matches: unwrap<MatchWithClient[]>(matches) };
+  return { partner: partnerFromDb(unwrap<PartnerRow | null>(partner)), matches: unwrap<MatchWithClient[]>(matches) };
 }
 
 export async function listIntroductions() {

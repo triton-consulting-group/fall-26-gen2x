@@ -129,7 +129,7 @@ export const partnerStatusTone: Record<string, Tone> = {
 };
 
 export const matchStatusTone: Record<string, Tone> = {
-  pending: "warning",
+  suggested: "warning",
   approved: "success",
   rejected: "danger",
 };
