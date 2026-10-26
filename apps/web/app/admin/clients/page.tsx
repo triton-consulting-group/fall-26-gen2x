@@ -1,15 +1,54 @@
 import type { Metadata } from "next";
-import { SectionPlaceholder } from "@/app/components/admin/section-placeholder";
+import Link from "next/link";
+import { clientStatusTone, formatDate, outlineButton, PageHeader, Panel, Pill, Table, Td } from "@/app/components/admin/ui";
+import { listClients } from "@/lib/admin/queries";
+import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
+import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
 
 export const metadata: Metadata = {
   title: "Clients | Match.Bio",
 };
 
-export default function ClientsPage() {
+export default async function ClientsPage() {
+  const clients = await listClients();
+
   return (
-    <SectionPlaceholder
-      title="Clients"
-      note="Client records, ranked matches, and approve or reject actions will live on this screen. Home already lists the matches waiting for review."
-    />
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Clients"
+        subtitle={`${clients.length} ${clients.length === 1 ? "client" : "clients"} · from the intake forms and added here`}
+        action={
+          <Link href="/admin/clients/new" className={outlineButton}>
+            Add client
+          </Link>
+        }
+      />
+      <Panel>
+        {clients.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-[#6d7885]">No clients yet. Submissions from /work-with-us will appear here.</p>
+        ) : (
+          <Table head={["Company", "Contact", "Industry", "Status", "Received"]}>
+            {clients.map((c) => (
+              <tr key={c.id} className="hover:bg-[#f9fbfc]">
+                <Td>
+                  <Link href={`/admin/clients/${c.id}`} className="font-semibold hover:underline">
+                    {c.company_name}
+                  </Link>
+                </Td>
+                <Td>
+                  {c.contact_name}
+                  <span className="block text-[#6d7885]">{c.email}</span>
+                </Td>
+                <Td>{labelFor(INDUSTRY_OPTIONS, c.industry)}</Td>
+                <Td>
+                  <Pill tone={clientStatusTone[c.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, c.status)}</Pill>
+                </Td>
+                <Td className="whitespace-nowrap text-[#6d7885]">{formatDate(c.created_at)}</Td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Panel>
+    </div>
   );
 }

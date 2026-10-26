@@ -45,7 +45,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const menuOpen = openPath === pathname;
 
   return (
-    <div className="min-h-screen bg-[#f3f6f8] font-sans text-[#1c2430] md:grid md:grid-cols-[13.75rem_minmax(0,1fr)]">
+    <div className="min-h-screen bg-[#f3f6f8] font-sans [--background:#ffffff] [--foreground:#1c2430] text-[#1c2430] md:grid md:grid-cols-[13.75rem_minmax(0,1fr)]">
       <header className="flex items-center justify-between border-b border-[#e6edf2] bg-white px-4 py-3 md:hidden">
         <Brand />
         <button

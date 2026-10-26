@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SectionPlaceholder } from "@/app/components/admin/section-placeholder";
+import { PageHeader, Panel } from "@/app/components/admin/ui";
 
 export const metadata: Metadata = {
   title: "Settings | Match.Bio",
@@ -7,9 +7,12 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <SectionPlaceholder
-      title="Settings"
-      note="Admin preferences will live on this screen. Sign-in is not part of this overview prototype, so these pages are open while the layout is in review."
-    />
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Settings" />
+      <Panel className="max-w-xl px-5 py-6 text-sm leading-6 text-[#3d4c5c]">
+        Admin preferences will live on this screen. For now /admin is protected by a shared password (ADMIN_PASSWORD) until
+        admin sign-in is built.
+      </Panel>
+    </div>
   );
 }
