@@ -3,7 +3,7 @@ import { ClientIntakeForm } from "./client-intake-form";
 
 export const metadata: Metadata = {
   title: "Work with us | Gen2X",
-  description: "Tell us about your project and we'll connect you with the right partners.",
+  description: "Get in touch with Gen2X about working together.",
 };
 
 export default function WorkWithUsPage() {
@@ -12,7 +12,7 @@ export default function WorkWithUsPage() {
       <header className="mb-10">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Work with us</h1>
         <p className="mt-3 text-lg text-foreground/70">
-          Tell us about your project. We&apos;ll match you with vetted CROs, CDMOs and consultants from our network.
+          Leave your details and we&apos;ll be in touch. We connect biotech teams with vetted CROs, CDMOs and consultants.
         </p>
       </header>
       <ClientIntakeForm />
