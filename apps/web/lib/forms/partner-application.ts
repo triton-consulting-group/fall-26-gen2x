@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pick, required, values, type Option } from "@/lib/forms/client-intake";
+import { requiredPick as pick, requiredText as required, values, type Option } from "@/lib/forms/shared";
 
 /** Grouped by pipeline stage so they line up with what clients ask for. */
 export const EXPERTISE_OPTIONS = [
