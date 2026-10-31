@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "email:test": "tsx src/scripts/send-test-email.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",
