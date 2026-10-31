@@ -4,7 +4,7 @@
  * differs there, fix it here (and in supabase/migrations/…_core_tables.sql) first.
  */
 
-import type { Option } from "@/lib/forms/client-intake";
+import type { Option } from "@/lib/forms/shared";
 
 export const CLIENT_STATUSES = [
   { value: "new", label: "New lead" },

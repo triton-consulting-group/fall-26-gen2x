@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BUDGET_OPTIONS, INDUSTRY_OPTIONS, pick, required, TIMELINE_OPTIONS, values } from "@/lib/forms/client-intake";
+import { BUDGET_OPTIONS, INDUSTRY_OPTIONS, TIMELINE_OPTIONS } from "@/lib/forms/client-intake";
 import {
   AVAILABILITY_OPTIONS,
   DEAL_SIZE_OPTIONS,
@@ -7,7 +7,7 @@ import {
   GEOGRAPHIC_FOCUS_OPTIONS,
 } from "@/lib/forms/partner-application";
 import { CLIENT_STATUSES, INTRO_OUTCOMES, MATCH_STATUSES, PARTNER_STATUSES } from "./schema";
-import type { Option } from "@/lib/forms/client-intake";
+import { requiredPick as pick, requiredText as required, values, type Option } from "@/lib/forms/shared";
 
 /** Admin edits may leave a field blank; blanks are stored as null. */
 const optionalText = (label: string, max: number) =>
