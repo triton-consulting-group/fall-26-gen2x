@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { MULTI_VALUE_FIELDS, partnerApplicationSchema, type PartnerFieldErrors } from "@/lib/forms/partner-application";
-import { expertiseToDb } from "@/lib/admin/schema";
+import { normalizeRecord } from "@/lib/intake/normalize";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type FormValues = Record<string, string | string[]>;
@@ -49,7 +49,7 @@ export async function submitPartnerApplication(_prev: SubmitState, formData: For
       : partner.capabilities;
     const { error } = await supabase
       .from("partners")
-      .insert({ ...partner, capabilities, expertise: expertiseToDb(partner.expertise) });
+      .insert(normalizeRecord({ ...partner, capabilities }));
     if (error) throw error;
   } catch (err) {
     console.error("[partner-application] insert failed", err);

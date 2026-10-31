@@ -102,12 +102,9 @@ export type IntroductionRow = {
 
 /**
  * partners.expertise is a text column, so the list of expertise values is stored comma-separated.
- * Convert at the database boundary; the app works with string[].
+ * Convert at the database boundary; the app works with string[]. Writes go through
+ * normalizeRecord (lib/intake/normalize.ts), which joins the list.
  */
-export function expertiseToDb(values: readonly string[]) {
-  return values.length ? values.join(",") : null;
-}
-
 export function expertiseFromDb(value: string | string[] | null | undefined): string[] {
   if (Array.isArray(value)) return value;
   return value ? value.split(",").map((v) => v.trim()).filter(Boolean) : [];

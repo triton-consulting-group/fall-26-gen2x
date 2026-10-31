@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { setPartnerStatusAction } from "@/app/admin/actions";
+import { IntakeFlagPills } from "@/app/components/admin/intake";
 import { StatusButton } from "@/app/components/admin/status-button";
 import { formatDate, PageHeader, Panel, partnerStatusTone, Pill, Table, Td } from "@/app/components/admin/ui";
 import { listPartners } from "@/lib/admin/queries";
 import { labelFor, PARTNER_STATUSES } from "@/lib/admin/schema";
+import { findDuplicates } from "@/lib/intake/duplicates";
 import { AVAILABILITY_OPTIONS, EXPERTISE_OPTIONS, GEOGRAPHIC_FOCUS_OPTIONS } from "@/lib/forms/partner-application";
 
 export const metadata: Metadata = {
@@ -16,6 +18,7 @@ const expertiseLabels = (values: string[] | null) =>
 
 export default async function PartnersPage() {
   const partners = await listPartners();
+  const duplicates = findDuplicates(partners);
   const queue = partners.filter((p) => p.status === "pending" || p.status === "reviewing");
   const directory = partners.filter((p) => p.status === "approved");
   const rejected = partners.length - queue.length - directory.length;
@@ -40,6 +43,7 @@ export default async function PartnersPage() {
                       {p.company_name}
                     </Link>
                     <Pill tone={partnerStatusTone[p.status] ?? "neutral"}>{labelFor(PARTNER_STATUSES, p.status)}</Pill>
+                    <IntakeFlagPills duplicates={duplicates.get(p.id)} email={p.email} />
                   </p>
                   <p className="text-sm text-[#6d7885]">
                     {expertiseLabels(p.expertise)} · applied {formatDate(p.created_at)}
@@ -70,6 +74,9 @@ export default async function PartnersPage() {
                     {p.company_name}
                   </Link>
                   <span className="block text-[#6d7885]">{p.contact_name}</span>
+                  <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
+                    <IntakeFlagPills duplicates={duplicates.get(p.id)} email={p.email} />
+                  </span>
                 </Td>
                 <Td className="max-w-xs">{expertiseLabels(p.expertise)}</Td>
                 <Td>{labelFor(AVAILABILITY_OPTIONS, p.availability)}</Td>

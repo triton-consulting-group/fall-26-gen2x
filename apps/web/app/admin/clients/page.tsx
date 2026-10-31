@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IntakeFlagPills, needLabels } from "@/app/components/admin/intake";
 import { clientStatusTone, formatDate, outlineButton, PageHeader, Panel, Pill, Table, Td } from "@/app/components/admin/ui";
 import { listClients } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
+import { categorizeClient } from "@/lib/intake/categorize";
+import { findDuplicates } from "@/lib/intake/duplicates";
 
 export const metadata: Metadata = {
   title: "Clients | Match.Bio",
@@ -11,6 +14,7 @@ export const metadata: Metadata = {
 
 export default async function ClientsPage() {
   const clients = await listClients();
+  const duplicates = findDuplicates(clients);
 
   return (
     <div className="flex flex-col gap-5">
@@ -27,19 +31,23 @@ export default async function ClientsPage() {
         {clients.length === 0 ? (
           <p className="px-5 py-6 text-sm text-[#6d7885]">No clients yet. Submissions from /work-with-us will appear here.</p>
         ) : (
-          <Table head={["Company", "Contact", "Industry", "Status", "Received"]}>
+          <Table head={["Company", "Contact", "Industry", "Needs", "Status", "Received"]}>
             {clients.map((c) => (
               <tr key={c.id} className="hover:bg-[#f9fbfc]">
                 <Td>
                   <Link href={`/admin/clients/${c.id}`} className="font-semibold hover:underline">
                     {c.company_name}
                   </Link>
+                  <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
+                    <IntakeFlagPills duplicates={duplicates.get(c.id)} email={c.email} />
+                  </span>
                 </Td>
                 <Td>
                   {c.contact_name}
                   <span className="block text-[#6d7885]">{c.email}</span>
                 </Td>
                 <Td>{labelFor(INDUSTRY_OPTIONS, c.industry)}</Td>
+                <Td className="max-w-xs text-[#6d7885]">{needLabels(categorizeClient(c).needs).join(", ") || "—"}</Td>
                 <Td>
                   <Pill tone={clientStatusTone[c.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, c.status)}</Pill>
                 </Td>

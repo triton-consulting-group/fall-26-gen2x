@@ -144,6 +144,24 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
             ))
           )}
         </Card>
+
+        <Card title="Possible duplicates">
+          {overview.possibleDuplicates.length === 0 ? (
+            <Empty>No submissions look like an existing client or partner.</Empty>
+          ) : (
+            overview.possibleDuplicates.map((dup) => (
+              <Row key={dup.id}>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#1c2430]">{dup.companyName}</p>
+                  <p className="text-sm text-[#6d7885]">{dup.detail}</p>
+                </div>
+                <Link href={dup.href} className={outlineButton} aria-label={`Open ${dup.companyName}`}>
+                  Open
+                </Link>
+              </Row>
+            ))
+          )}
+        </Card>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import "server-only";
+import { findDuplicates, type IntakeIdentity } from "@/lib/intake/duplicates";
 import { requireAdminDb } from "./db";
 import { expertiseFromDb, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
@@ -23,9 +24,15 @@ export async function listClients() {
   return unwrap<ClientRow[]>(await db.from("clients").select("*").order("created_at", { ascending: false }));
 }
 
+/** Possible duplicates among all clients or all partners, keyed by row id. */
+export async function getDuplicates(table: "clients" | "partners") {
+  const db = await requireAdminDb();
+  return findDuplicates(unwrap<IntakeIdentity[]>(await db.from(table).select("id, company_name, email, created_at")));
+}
+
 export async function getClient(id: string) {
   const db = await requireAdminDb();
-  const [client, matches, intros] = await Promise.all([
+  const [client, matches, intros, duplicates] = await Promise.all([
     db.from("clients").select("*").eq("id", id).maybeSingle(),
     db
       .from("matches")
@@ -33,8 +40,10 @@ export async function getClient(id: string) {
       .eq("client_id", id)
       .order("fit_score", { ascending: false, nullsFirst: false }),
     db.from("introductions").select("id, match_id, matches!inner(client_id)").eq("matches.client_id", id),
+    getDuplicates("clients"),
   ]);
   return {
+    duplicates: duplicates.get(id) ?? [],
     client: unwrap<ClientRow | null>(client),
     matches: unwrap<MatchWithPartner[]>(matches).map((m) => ({ ...m, partner: partnerFromDb(m.partner) })),
     introducedMatchIds: new Set(unwrap<{ match_id: string }[]>(intros).map((i) => i.match_id)),
@@ -48,15 +57,20 @@ export async function listPartners() {
 
 export async function getPartner(id: string) {
   const db = await requireAdminDb();
-  const [partner, matches] = await Promise.all([
+  const [partner, matches, duplicates] = await Promise.all([
     db.from("partners").select("*").eq("id", id).maybeSingle(),
     db
       .from("matches")
       .select("*, client:clients(id, company_name)")
       .eq("partner_id", id)
       .order("created_at", { ascending: false }),
+    getDuplicates("partners"),
   ]);
-  return { partner: partnerFromDb(unwrap<PartnerRow | null>(partner)), matches: unwrap<MatchWithClient[]>(matches) };
+  return {
+    partner: partnerFromDb(unwrap<PartnerRow | null>(partner)),
+    matches: unwrap<MatchWithClient[]>(matches),
+    duplicates: duplicates.get(id) ?? [],
+  };
 }
 
 export async function listIntroductions() {
