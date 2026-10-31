@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createIntroductionAction, setMatchStatusAction, updateClientAction } from "@/app/admin/actions";
+import { IntakeChecks } from "@/app/components/admin/intake";
 import { ClientForm } from "@/app/components/admin/record-forms";
 import { StatusButton } from "@/app/components/admin/status-button";
 import { BackLink, clientStatusTone, formatDate, matchStatusTone, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
 import { getClient } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor, MATCH_STATUSES } from "@/lib/admin/schema";
 import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
+import { categorizeClient } from "@/lib/intake/categorize";
 
 export const metadata: Metadata = {
   title: "Client | Match.Bio",
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, matches, introducedMatchIds } = await getClient(id);
+  const { client, matches, introducedMatchIds, duplicates } = await getClient(id);
   if (!client) notFound();
 
   return (
@@ -31,6 +33,8 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
         }
         action={<Pill tone={clientStatusTone[client.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, client.status)}</Pill>}
       />
+
+      <IntakeChecks kind="client" duplicates={duplicates} email={client.email} categories={categorizeClient(client)} />
 
       <Panel title={`Matches (${matches.length})`}>
         {matches.length === 0 ? (

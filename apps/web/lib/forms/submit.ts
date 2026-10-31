@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeRecord } from "@/lib/intake/normalize";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { FieldErrors, SubmitState } from "./shared";
 
@@ -32,7 +33,7 @@ export async function submitForm(
   try {
     const supabase = createSupabaseServerClient();
     // id, status and created_at are set by the database.
-    const { error } = await supabase.from(table).insert(parsed.data);
+    const { error } = await supabase.from(table).insert(normalizeRecord(parsed.data));
     if (error) throw error;
   } catch (err) {
     console.error(`[${table}-intake] insert failed`, err);

@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdminDb } from "@/lib/admin/db";
-import { expertiseToDb } from "@/lib/admin/schema";
 import {
   adminClientSchema,
   adminIntroSchema,
@@ -15,6 +14,7 @@ import {
   type AdminFieldErrors,
   type AdminFormState,
 } from "@/lib/admin/forms";
+import { normalizeRecord } from "@/lib/intake/normalize";
 
 // Every action checks the admin password itself (requireAdminDb), because Server Actions
 // can be POSTed to directly, not only from the dashboard UI.
@@ -39,7 +39,7 @@ export async function createClientAction(_prev: AdminFormState, formData: FormDa
   if (!parsed.success) return invalid(parsed.error);
 
   const db = await requireAdminDb();
-  const { data, error } = await db.from("clients").insert(parsed.data).select("id").single();
+  const { data, error } = await db.from("clients").insert(normalizeRecord(parsed.data)).select("id").single();
   if (error) return failed("create client", error);
 
   revalidatePath("/admin", "layout");
@@ -52,7 +52,7 @@ export async function updateClientAction(id: string, _prev: AdminFormState, form
   if (!parsed.success) return invalid(parsed.error);
 
   const db = await requireAdminDb();
-  const { error } = await db.from("clients").update(parsed.data).eq("id", id);
+  const { error } = await db.from("clients").update(normalizeRecord(parsed.data)).eq("id", id);
   if (error) return failed("update client", error);
 
   revalidatePath("/admin", "layout");
@@ -65,10 +65,7 @@ export async function updatePartnerAction(id: string, _prev: AdminFormState, for
   if (!parsed.success) return invalid(parsed.error);
 
   const db = await requireAdminDb();
-  const { error } = await db
-    .from("partners")
-    .update({ ...parsed.data, expertise: expertiseToDb(parsed.data.expertise) })
-    .eq("id", id);
+  const { error } = await db.from("partners").update(normalizeRecord(parsed.data)).eq("id", id);
   if (error) return failed("update partner", error);
 
   revalidatePath("/admin", "layout");

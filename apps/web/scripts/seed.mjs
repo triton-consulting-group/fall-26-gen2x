@@ -22,7 +22,7 @@ const daysAgo = (d) => new Date(Date.now() - d * 24 * 60 * 60 * 1000).toISOStrin
 // ids: clients 1xx, partners 2xx, match runs 3xx, matches 4xx, introductions 5xx
 const clients = [
   { id: id(101), company_name: "Pinecrest Biologics", contact_name: "Dana Ruiz", email: "dana@pinecrest.example", industry: "biotech", status: "new", created_at: daysAgo(1) },
-  { id: id(102), company_name: "Halcyon Diagnostics", contact_name: "Sam Okafor", email: "sam@halcyondx.example", industry: "diagnostics", status: "new", created_at: daysAgo(3) },
+  { id: id(102), company_name: "Halcyon Diagnostics", contact_name: "Sam Okafor", email: "sam.okafor.halcyon.demo@gmail.com", industry: "diagnostics", status: "new", created_at: daysAgo(3) },
   { id: id(103), company_name: "Marlowe Pharma", contact_name: "Priya Nair", email: "priya@marlowe.example", industry: "pharma", status: "details_requested", created_at: daysAgo(12) },
   {
     id: id(104), company_name: "Aurora Therapeutics", contact_name: "Jordan Lee", email: "jordan@aurora.example", industry: "biotech", status: "matching", created_at: daysAgo(18),
@@ -49,6 +49,13 @@ const clients = [
     project_scope: "Clinical validation study for a liquid biopsy assay at two San Diego sites.",
     budget_range: "150k_500k", timeline: "1_3_months",
   },
+  // The same lead as Marlowe Pharma (103), sent again through the project-details form.
+  // Intake processing flags it as a possible duplicate (same email).
+  {
+    id: id(109), company_name: "Marlowe Pharma, Inc.", contact_name: "Priya Nair", email: "priya@marlowe.example", industry: "pharma", status: "details_received", created_at: daysAgo(4),
+    project_scope: "Pre-IND package for an oral small molecule: CMC summary, formulation work and the pre-IND meeting request.",
+    budget_range: "50k_150k", timeline: "1_3_months",
+  },
 ];
 
 const partners = [
@@ -59,6 +66,8 @@ const partners = [
   { id: id(205), company_name: "Coastal Clinical Partners", contact_name: "Quinn Harper", email: "quinn@coastalclinical.example", expertise: "clinical", capabilities: "Phase I–II site network across Southern California; diagnostics validation studies.", availability: "now", preferred_deal_size: "150k_500k", geographic_focus: "california", status: "approved", created_at: daysAgo(65) },
   { id: id(206), company_name: "Cedar Tox Labs", contact_name: "Skyler Grant", email: "skyler@cedartox.example", expertise: "preclinical,quality", capabilities: "GLP toxicology, rodent and non-rodent, 28- and 90-day repeat dose.", availability: "1_3_months", preferred_deal_size: "over_1m", geographic_focus: "us", status: "pending", created_at: daysAgo(2) },
   { id: id(207), company_name: "Lumen Assays", contact_name: "Rowan Diaz", email: "rowan@lumenassays.example", expertise: "discovery,cmc", capabilities: "Cell-based assay development and validation; potency assays for biologics release.", availability: "now", preferred_deal_size: "50k_150k", geographic_focus: "san_diego", status: "reviewing", created_at: daysAgo(6) },
+  // A second application from Helix Phage Labs (201): flagged as a possible duplicate (same company name).
+  { id: id(208), company_name: "Helix Phage Labs LLC", contact_name: "Morgan Ellis", email: "bd@helixphage.example", expertise: "discovery", capabilities: "Phage display discovery campaigns.", availability: "now", preferred_deal_size: "50k_150k", geographic_focus: "san_diego", status: "pending", created_at: daysAgo(1) },
 ];
 
 const matchRuns = [

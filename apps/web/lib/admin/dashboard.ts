@@ -1,6 +1,7 @@
 import "server-only";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
 import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
+import { DUPLICATE_REASON_LABELS, findDuplicates, type IntakeIdentity } from "@/lib/intake/duplicates";
 import { requireAdminDb } from "./db";
 import { expertiseFromDb, labelFor, PARTNER_STATUSES, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
@@ -53,6 +54,13 @@ export type PartnerApplicationSummary = {
   status: string;
 };
 
+export type PossibleDuplicate = {
+  id: string;
+  href: string;
+  companyName: string;
+  detail: string;
+};
+
 export type DashboardOverview = {
   kpis: DashboardKpi[];
   matchesAwaitingApproval: MatchPendingApproval[];
@@ -61,6 +69,7 @@ export type DashboardOverview = {
   detailRequests: DetailRequest[];
   openGaps: OpenGap[];
   partnerApplications: PartnerApplicationSummary[];
+  possibleDuplicates: PossibleDuplicate[];
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -83,7 +92,7 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
   const db = await requireAdminDb();
   const now = Date.now();
 
-  const [clientsRes, partnersRes, matchesRes, introsRes] = await Promise.all([
+  const [clientsRes, partnersRes, matchesRes, introsRes, partnerIdsRes] = await Promise.all([
     db.from("clients").select("*").order("created_at", { ascending: false }),
     db.from("partners").select("*").in("status", ["pending", "reviewing"]).order("created_at", { ascending: false }),
     db
@@ -95,8 +104,9 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
       .select("*, match:matches(*, client:clients(company_name), partner:partners(company_name))")
       .not("sent_at", "is", null)
       .order("sent_at", { ascending: true }),
+    db.from("partners").select("id, company_name, email, created_at"),
   ]);
-  for (const res of [clientsRes, partnersRes, matchesRes, introsRes]) if (res.error) throw res.error;
+  for (const res of [clientsRes, partnersRes, matchesRes, introsRes, partnerIdsRes]) if (res.error) throw res.error;
 
   const clients = clientsRes.data as ClientRow[];
   const partners = partnersRes.data as PartnerRow[];
@@ -114,6 +124,21 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
   const detailRequests = clients.filter(
     (c) => c.status === "details_requested" && daysSince(c.created_at, now) >= DETAIL_REPLY_DAYS,
   );
+
+  // List only the later row of each pair: that's the one an admin would merge or close.
+  const laterDuplicates = (rows: IntakeIdentity[], base: string): PossibleDuplicate[] => {
+    const hints = findDuplicates(rows);
+    return rows.flatMap((row) => {
+      const original = hints.get(row.id)?.find((h) => h.earlier);
+      return original
+        ? [{ id: row.id, href: `${base}/${row.id}`, companyName: row.company_name, detail: `Looks like ${original.company_name} (${DUPLICATE_REASON_LABELS[original.reason]})` }]
+        : [];
+    });
+  };
+  const possibleDuplicates = [
+    ...laterDuplicates(clients, "/admin/clients"),
+    ...laterDuplicates(partnerIdsRes.data as IntakeIdentity[], "/admin/partners"),
+  ];
 
   const liveMatchClientIds = new Set(matches.filter((m) => m.status !== "rejected").map((m) => m.client_id));
   const openGaps = clients.filter(
@@ -165,5 +190,6 @@ export async function getDashboardOverview(): Promise<DashboardOverview> {
       summary: expertiseFromDb(p.expertise).map((e) => labelFor(EXPERTISE_OPTIONS, e)).join(", ") || "No expertise listed",
       status: labelFor(PARTNER_STATUSES, p.status),
     })),
+    possibleDuplicates: possibleDuplicates.slice(0, 5),
   };
 }

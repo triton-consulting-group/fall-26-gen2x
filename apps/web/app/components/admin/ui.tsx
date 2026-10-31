@@ -62,7 +62,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
     success: "bg-[#e3f3e8] text-[#2f6b45]",
     danger: "bg-[#f8e5e3] text-[#9a3b31]",
   };
-  return <span className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }
 
 /** Simple responsive table: scrolls sideways on small screens instead of squashing. */
