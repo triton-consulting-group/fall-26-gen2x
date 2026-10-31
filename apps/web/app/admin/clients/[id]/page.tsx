@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { createIntroductionAction, setMatchStatusAction, updateClientAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { ClientForm } from "@/app/components/admin/record-forms";
+import { PartnerShortlist } from "@/app/components/admin/shortlist";
 import { StatusButton } from "@/app/components/admin/status-button";
 import { BackLink, clientStatusTone, formatDate, matchStatusTone, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
-import { getClient } from "@/lib/admin/queries";
+import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor, MATCH_STATUSES } from "@/lib/admin/schema";
 import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
 import { categorizeClient } from "@/lib/intake/categorize";
+import { prefilterPartners } from "@/lib/matching/prefilter";
 
 export const metadata: Metadata = {
   title: "Client | Match.Bio",
@@ -18,8 +20,9 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { client, matches, introducedMatchIds, duplicates } = await getClient(id);
+  const [{ client, matches, introducedMatchIds, duplicates }, partners] = await Promise.all([getClient(id), listPartners()]);
   if (!client) notFound();
+  const shortlist = prefilterPartners(client, partners, { excludePartnerIds: matches.map((m) => m.partner_id) });
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
@@ -85,6 +88,8 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
           </ul>
         )}
       </Panel>
+
+      <PartnerShortlist result={shortlist} />
 
       <Panel title="Client details">
         <ClientForm action={updateClientAction.bind(null, client.id)} client={client} />
