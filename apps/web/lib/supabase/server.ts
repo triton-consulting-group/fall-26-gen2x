@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 /**
  * Shared Supabase client for server-side code (Server Actions, Route Handlers).
  * Uses the public anon key, so every write is limited by the table's RLS policies.
- * Never put the service role key in this app.
+ * For admin reads and edits, use createSupabaseAdminClient in ./admin.ts.
  */
 export function createSupabaseServerClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

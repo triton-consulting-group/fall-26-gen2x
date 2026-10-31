@@ -1,8 +1,8 @@
-/**
- * Sample pipeline overview for the admin home prototype.
- * Pages should call `getDashboardOverview` rather than reading this object.
- * That function can later query Supabase and return the same shape.
- */
+import "server-only";
+import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
+import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
+import { requireAdminDb } from "./db";
+import { expertiseFromDb, labelFor, PARTNER_STATUSES, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
 export type DashboardKpi = {
   id: "new-leads" | "matches-to-review" | "overdue-follow-ups" | "open-gaps" | "partner-applications";
@@ -12,9 +12,10 @@ export type DashboardKpi = {
 
 export type MatchPendingApproval = {
   id: string;
+  clientId: string;
   clientName: string;
-  capability: string;
   partnerName: string;
+  fitScore: number | null;
 };
 
 export type OverdueFollowUp = {
@@ -30,7 +31,7 @@ export type NewLead = {
   companyName: string;
   contactName: string;
   industry: string;
-  source: string;
+  receivedLabel: string;
 };
 
 export type DetailRequest = {
@@ -39,10 +40,9 @@ export type DetailRequest = {
   sentLabel: string;
 };
 
-export type FailedMatchingRun = {
+export type OpenGap = {
   id: string;
   clientName: string;
-  needLabel: string;
   detail: string;
 };
 
@@ -50,7 +50,7 @@ export type PartnerApplicationSummary = {
   id: string;
   companyName: string;
   summary: string;
-  status: "Applied" | "Reviewing";
+  status: string;
 };
 
 export type DashboardOverview = {
@@ -59,112 +59,111 @@ export type DashboardOverview = {
   overdueFollowUps: OverdueFollowUp[];
   newLeads: NewLead[];
   detailRequests: DetailRequest[];
-  failedMatchingRuns: FailedMatchingRun[];
+  openGaps: OpenGap[];
   partnerApplications: PartnerApplicationSummary[];
 };
 
-const sampleDashboard: DashboardOverview = {
-  kpis: [
-    { id: "new-leads", label: "New leads this week", value: 6 },
-    { id: "matches-to-review", label: "Matches to review", value: 3 },
-    { id: "overdue-follow-ups", label: "Overdue follow-ups", value: 3 },
-    { id: "open-gaps", label: "Open gaps", value: 2 },
-    { id: "partner-applications", label: "Partner applications", value: 2 },
-  ],
-  matchesAwaitingApproval: [
-    {
-      id: "match-aurora",
-      clientName: "Aurora Therapeutics",
-      capability: "Phage display",
-      partnerName: "Helix Phage Labs",
-    },
-    {
-      id: "match-kestrel",
-      clientName: "Kestrel Oncology",
-      capability: "Medicinal chemistry",
-      partnerName: "Alpine MedChem",
-    },
-    {
-      id: "match-bayline",
-      clientName: "Bayline Bio",
-      capability: "DMPK",
-      partnerName: "Meridian ADME",
-    },
-  ],
-  overdueFollowUps: [
-    {
-      id: "follow-solace",
-      clientName: "Solace Rx",
-      partnerName: "Alpine MedChem",
-      stageNote: "Intro sent · no reply logged",
-      ageLabel: "16 days",
-    },
-    {
-      id: "follow-torrey",
-      clientName: "Torrey Genomics",
-      partnerName: "Helix Phage Labs",
-      stageNote: "CDA · follow-up was Oct 18",
-      ageLabel: "3 days late",
-    },
-    {
-      id: "follow-vireo",
-      clientName: "Vireo Health",
-      partnerName: "Meridian ADME",
-      stageNote: "MSA · no stage change",
-      ageLabel: "21 days",
-    },
-  ],
-  newLeads: [
-    {
-      id: "lead-pinecrest",
-      companyName: "Pinecrest Biologics",
-      contactName: "Dana Ruiz",
-      industry: "Biotech",
-      source: "bio2026",
-    },
-    {
-      id: "lead-halcyon",
-      companyName: "Halcyon Diagnostics",
-      contactName: "Sam Okafor",
-      industry: "Diagnostics",
-      source: "website",
-    },
-    {
-      id: "lead-marlowe",
-      companyName: "Marlowe Pharma",
-      contactName: "Priya Nair",
-      industry: "Pharma",
-      source: "bio2026",
-    },
-  ],
-  detailRequests: [
-    { id: "detail-quill", companyName: "Quill Therapeutics", sentLabel: "Link sent Oct 9" },
-    { id: "detail-ridgeway", companyName: "Ridgeway Bio", sentLabel: "Link sent Oct 12" },
-  ],
-  failedMatchingRuns: [
-    {
-      id: "run-northwind",
-      clientName: "Northwind Bio",
-      needLabel: "need #2",
-      detail: "Claude output failed validation after 3 attempts",
-    },
-  ],
-  partnerApplications: [
-    {
-      id: "partner-cedar",
-      companyName: "Cedar Tox Labs",
-      summary: "GLP toxicology · fills an open gap",
-      status: "Applied",
-    },
-    {
-      id: "partner-lumen",
-      companyName: "Lumen Assays",
-      summary: "Assay development",
-      status: "Reviewing",
-    },
-  ],
-};
+const DAY = 24 * 60 * 60 * 1000;
+/** An intro with no outcome this many days after sending counts as overdue. */
+const FOLLOW_UP_DAYS = 14;
+/** A detail request with no reply this many days later is flagged. */
+const DETAIL_REPLY_DAYS = 7;
 
-export function getDashboardOverview(): DashboardOverview {
-  return sampleDashboard;
+const daysSince = (iso: string, now: number) => Math.floor((now - new Date(iso).getTime()) / DAY);
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+type MatchWithNames = MatchRow & {
+  client: Pick<ClientRow, "company_name"> | null;
+  partner: Pick<PartnerRow, "company_name"> | null;
+};
+type IntroWithNames = IntroductionRow & { match: MatchWithNames | null };
+
+/** Everything the admin home needs, in one round of parallel queries. */
+export async function getDashboardOverview(): Promise<DashboardOverview> {
+  const db = await requireAdminDb();
+  const now = Date.now();
+
+  const [clientsRes, partnersRes, matchesRes, introsRes] = await Promise.all([
+    db.from("clients").select("*").order("created_at", { ascending: false }),
+    db.from("partners").select("*").in("status", ["pending", "reviewing"]).order("created_at", { ascending: false }),
+    db
+      .from("matches")
+      .select("*, client:clients(company_name), partner:partners(company_name)")
+      .order("created_at", { ascending: false }),
+    db
+      .from("introductions")
+      .select("*, match:matches(*, client:clients(company_name), partner:partners(company_name))")
+      .not("sent_at", "is", null)
+      .order("sent_at", { ascending: true }),
+  ]);
+  for (const res of [clientsRes, partnersRes, matchesRes, introsRes]) if (res.error) throw res.error;
+
+  const clients = clientsRes.data as ClientRow[];
+  const partners = partnersRes.data as PartnerRow[];
+  const matches = matchesRes.data as MatchWithNames[];
+  const intros = introsRes.data as IntroWithNames[];
+
+  const newLeads = clients.filter((c) => c.status === "new" && daysSince(c.created_at, now) < 7);
+
+  const pendingMatches = matches.filter((m) => m.status === "suggested");
+
+  const overdue = intros.filter(
+    (i) => i.sent_at && (!i.outcome || i.outcome === "in_progress") && daysSince(i.sent_at, now) >= FOLLOW_UP_DAYS,
+  );
+
+  const detailRequests = clients.filter(
+    (c) => c.status === "details_requested" && daysSince(c.created_at, now) >= DETAIL_REPLY_DAYS,
+  );
+
+  const liveMatchClientIds = new Set(matches.filter((m) => m.status !== "rejected").map((m) => m.client_id));
+  const openGaps = clients.filter(
+    (c) => (c.status === "details_received" || c.status === "matching") && !liveMatchClientIds.has(c.id),
+  );
+
+  return {
+    kpis: [
+      { id: "new-leads", label: "New leads this week", value: newLeads.length },
+      { id: "matches-to-review", label: "Matches to review", value: pendingMatches.length },
+      { id: "overdue-follow-ups", label: "Overdue follow-ups", value: overdue.length },
+      { id: "open-gaps", label: "Clients with no match", value: openGaps.length },
+      { id: "partner-applications", label: "Partner applications", value: partners.length },
+    ],
+    matchesAwaitingApproval: pendingMatches.slice(0, 5).map((m) => ({
+      id: m.id,
+      clientId: m.client_id,
+      clientName: m.client?.company_name ?? "Unknown client",
+      partnerName: m.partner?.company_name ?? "Unknown partner",
+      fitScore: m.fit_score,
+    })),
+    overdueFollowUps: overdue.slice(0, 5).map((i) => ({
+      id: i.id,
+      clientName: i.match?.client?.company_name ?? "Unknown client",
+      partnerName: i.match?.partner?.company_name ?? "Unknown partner",
+      stageNote: `Intro sent ${shortDate(i.sent_at!)} · no outcome logged`,
+      ageLabel: `${daysSince(i.sent_at!, now)} days`,
+    })),
+    newLeads: newLeads.slice(0, 5).map((c) => ({
+      id: c.id,
+      companyName: c.company_name,
+      contactName: c.contact_name,
+      industry: labelFor(INDUSTRY_OPTIONS, c.industry),
+      receivedLabel: shortDate(c.created_at),
+    })),
+    detailRequests: detailRequests.slice(0, 5).map((c) => ({
+      id: c.id,
+      companyName: c.company_name,
+      sentLabel: `Lead since ${shortDate(c.created_at)} · no details yet`,
+    })),
+    openGaps: openGaps.slice(0, 5).map((c) => ({
+      id: c.id,
+      clientName: c.company_name,
+      detail: c.project_scope ? c.project_scope.slice(0, 80) + (c.project_scope.length > 80 ? "…" : "") : "No project details yet",
+    })),
+    partnerApplications: partners.slice(0, 5).map((p) => ({
+      id: p.id,
+      companyName: p.company_name,
+      summary: expertiseFromDb(p.expertise).map((e) => labelFor(EXPERTISE_OPTIONS, e)).join(", ") || "No expertise listed",
+      status: labelFor(PARTNER_STATUSES, p.status),
+    })),
+  };
 }

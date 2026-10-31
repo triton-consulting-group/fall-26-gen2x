@@ -1,76 +1,20 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import type { DashboardOverview } from "@/lib/admin/dashboard";
-
-const outlineButton =
-  "inline-flex shrink-0 items-center justify-center rounded-lg border border-[#d7dee6] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1c2430] shadow-[0_1px_1px_rgba(16,24,40,0.04)] hover:bg-[#f7f9fb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c2430]";
-
-function greetingForHour(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-function TimeGreeting() {
-  const greeting = greetingForHour(new Date().getHours());
-  return (
-    <h1 suppressHydrationWarning className="text-3xl font-semibold tracking-tight text-[#1c2430]">
-      {greeting}
-    </h1>
-  );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-[#e7eef2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <h2 className="px-5 pt-4 text-[15px] font-semibold text-[#1c2430]">{title}</h2>
-      <ul className="mt-2 divide-y divide-[#eef2f5]">{children}</ul>
-    </section>
-  );
-}
-
-function Row({ children }: { children: React.ReactNode }) {
-  return <li className="flex items-center justify-between gap-4 px-5 py-3.5">{children}</li>;
-}
-
-function Pill({ tone, children }: { tone: "neutral" | "warning" | "info"; children: React.ReactNode }) {
-  const tones = {
-    neutral: "bg-[#eef1f4] text-[#5c6773]",
-    warning: "bg-[#f6efd4] text-[#8a6a1d]",
-    info: "bg-[#e6f0fa] text-[#3d6c96]",
-  };
-  return <span className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <li className="px-5 py-4 text-sm text-[#6d7885]">{children}</li>;
-}
+import { Card, Empty, outlineButton, Pill, Row } from "./ui";
+import { TimeGreeting } from "./time-greeting";
 
 export function DashboardHome({ overview }: { overview: DashboardOverview }) {
-  const [notice, setNotice] = useState<string | null>(null);
-
-  function sample(message: string) {
-    setNotice(`${message} Nothing was saved.`);
-  }
-
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <TimeGreeting />
-          <p className="mt-1 text-sm text-[#6d7885]">What needs attention today · sample data</p>
+          <p className="mt-1 text-sm text-[#6d7885]">What needs attention today</p>
         </div>
-        <button type="button" className={outlineButton} onClick={() => sample("Add client is a sample action.")}>
+        <Link href="/admin/clients/new" className={outlineButton}>
           Add client
-        </button>
+        </Link>
       </header>
-
-      {notice ? (
-        <p role="status" className="rounded-lg border border-[#d7e3f0] bg-white px-4 py-3 text-sm text-[#3d4c5c]">
-          {notice}
-        </p>
-      ) : null}
 
       <section aria-label="Pipeline summary" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {overview.kpis.map((kpi) => (
@@ -91,17 +35,13 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#1c2430]">{match.clientName}</p>
                   <p className="text-sm text-[#6d7885]">
-                    {match.capability} → {match.partnerName}
+                    → {match.partnerName}
+                    {match.fitScore !== null ? ` · confidence ${match.fitScore}` : ""}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className={outlineButton}
-                  aria-label={`Review match for ${match.clientName}`}
-                  onClick={() => sample(`Review for ${match.clientName} is a sample action.`)}
-                >
+                <Link href={`/admin/clients/${match.clientId}`} className={outlineButton} aria-label={`Review match for ${match.clientName}`}>
                   Review
-                </button>
+                </Link>
               </Row>
             ))
           )}
@@ -115,7 +55,9 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
               <Row key={item.id}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#1c2430]">
-                    {item.clientName} ↔ {item.partnerName}
+                    <Link href="/admin/intros" className="hover:underline">
+                      {item.clientName} ↔ {item.partnerName}
+                    </Link>
                   </p>
                   <p className="text-sm text-[#6d7885]">{item.stageNote}</p>
                 </div>
@@ -125,19 +67,23 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
           )}
         </Card>
 
-        <Card title="New leads">
+        <Card title="New leads this week">
           {overview.newLeads.length === 0 ? (
             <Empty>No new leads.</Empty>
           ) : (
             overview.newLeads.map((lead) => (
               <Row key={lead.id}>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{lead.companyName}</p>
+                  <p className="text-sm font-semibold text-[#1c2430]">
+                    <Link href={`/admin/clients/${lead.id}`} className="hover:underline">
+                      {lead.companyName}
+                    </Link>
+                  </p>
                   <p className="text-sm text-[#6d7885]">
                     {lead.contactName} · {lead.industry}
                   </p>
                 </div>
-                <Pill tone="neutral">{lead.source}</Pill>
+                <Pill tone="neutral">{lead.receivedLabel}</Pill>
               </Row>
             ))
           )}
@@ -153,39 +99,27 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
                   <p className="text-sm font-semibold text-[#1c2430]">{request.companyName}</p>
                   <p className="text-sm text-[#6d7885]">{request.sentLabel}</p>
                 </div>
-                <button
-                  type="button"
-                  className={outlineButton}
-                  aria-label={`Resend link to ${request.companyName}`}
-                  onClick={() => sample(`Resend link for ${request.companyName} is a sample action.`)}
-                >
-                  Resend link
-                </button>
+                <Link href={`/admin/clients/${request.id}`} className={outlineButton} aria-label={`Open ${request.companyName}`}>
+                  Open
+                </Link>
               </Row>
             ))
           )}
         </Card>
 
-        <Card title="Failed matching runs">
-          {overview.failedMatchingRuns.length === 0 ? (
-            <Empty>No matching runs failed.</Empty>
+        <Card title="Clients with no match yet">
+          {overview.openGaps.length === 0 ? (
+            <Empty>Every client with project details has at least one match.</Empty>
           ) : (
-            overview.failedMatchingRuns.map((run) => (
-              <Row key={run.id}>
+            overview.openGaps.map((gap) => (
+              <Row key={gap.id}>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">
-                    {run.clientName} · {run.needLabel}
-                  </p>
-                  <p className="text-sm text-[#6d7885]">{run.detail}</p>
+                  <p className="text-sm font-semibold text-[#1c2430]">{gap.clientName}</p>
+                  <p className="text-sm text-[#6d7885]">{gap.detail}</p>
                 </div>
-                <button
-                  type="button"
-                  className={outlineButton}
-                  aria-label={`Retry matching for ${run.clientName}`}
-                  onClick={() => sample(`Retry for ${run.clientName} is a sample action.`)}
-                >
-                  Retry
-                </button>
+                <Link href={`/admin/clients/${gap.id}`} className={outlineButton} aria-label={`Open ${gap.clientName}`}>
+                  Open
+                </Link>
               </Row>
             ))
           )}
@@ -198,7 +132,11 @@ export function DashboardHome({ overview }: { overview: DashboardOverview }) {
             overview.partnerApplications.map((application) => (
               <Row key={application.id}>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{application.companyName}</p>
+                  <p className="text-sm font-semibold text-[#1c2430]">
+                    <Link href={`/admin/partners/${application.id}`} className="hover:underline">
+                      {application.companyName}
+                    </Link>
+                  </p>
                   <p className="text-sm text-[#6d7885]">{application.summary}</p>
                 </div>
                 <Pill tone="info">{application.status}</Pill>

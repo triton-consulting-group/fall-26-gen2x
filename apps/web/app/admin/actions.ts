@@ -1,0 +1,128 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAdminDb } from "@/lib/admin/db";
+import { expertiseToDb } from "@/lib/admin/schema";
+import {
+  adminClientSchema,
+  adminIntroSchema,
+  adminPartnerSchema,
+  matchStatusSchema,
+  partnerStatusSchema,
+  readForm,
+  type AdminFieldErrors,
+  type AdminFormState,
+} from "@/lib/admin/forms";
+
+// Every action checks the admin password itself (requireAdminDb), because Server Actions
+// can be POSTed to directly, not only from the dashboard UI.
+
+const uuid = z.uuid();
+
+function invalid(error: z.ZodError): AdminFormState {
+  return {
+    status: "error",
+    message: "Please fix the highlighted fields.",
+    fieldErrors: z.flattenError(error).fieldErrors as AdminFieldErrors,
+  };
+}
+
+function failed(where: string, err: unknown): AdminFormState {
+  console.error(`[admin] ${where} failed`, err);
+  return { status: "error", message: "Couldn't save to the database. Please try again." };
+}
+
+export async function createClientAction(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const parsed = adminClientSchema.safeParse(readForm(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const db = await requireAdminDb();
+  const { data, error } = await db.from("clients").insert(parsed.data).select("id").single();
+  if (error) return failed("create client", error);
+
+  revalidatePath("/admin", "layout");
+  redirect(`/admin/clients/${data.id}`);
+}
+
+export async function updateClientAction(id: string, _prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  if (!uuid.safeParse(id).success) return { status: "error", message: "Unknown client." };
+  const parsed = adminClientSchema.safeParse(readForm(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const db = await requireAdminDb();
+  const { error } = await db.from("clients").update(parsed.data).eq("id", id);
+  if (error) return failed("update client", error);
+
+  revalidatePath("/admin", "layout");
+  return { status: "saved", message: "Client saved." };
+}
+
+export async function updatePartnerAction(id: string, _prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  if (!uuid.safeParse(id).success) return { status: "error", message: "Unknown partner." };
+  const parsed = adminPartnerSchema.safeParse(readForm(formData, ["expertise"]));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const db = await requireAdminDb();
+  const { error } = await db
+    .from("partners")
+    .update({ ...parsed.data, expertise: expertiseToDb(parsed.data.expertise) })
+    .eq("id", id);
+  if (error) return failed("update partner", error);
+
+  revalidatePath("/admin", "layout");
+  return { status: "saved", message: "Partner saved." };
+}
+
+/** Quick approve / reject buttons on the partner review queue. */
+export async function setPartnerStatusAction(formData: FormData) {
+  const id = uuid.parse(formData.get("id"));
+  const status = partnerStatusSchema.parse(formData.get("status"));
+  const db = await requireAdminDb();
+  const { error } = await db.from("partners").update({ status }).eq("id", id);
+  if (error) throw error;
+  revalidatePath("/admin", "layout");
+}
+
+/** Approve or reject a suggested client–partner match. */
+export async function setMatchStatusAction(formData: FormData) {
+  const id = uuid.parse(formData.get("id"));
+  const status = matchStatusSchema.parse(formData.get("status"));
+  const db = await requireAdminDb();
+  const { error } = await db.from("matches").update({ status }).eq("id", id);
+  if (error) throw error;
+  revalidatePath("/admin", "layout");
+}
+
+/** Start an introduction for an approved match. Email drafting and sending come later (#73, #75). */
+export async function createIntroductionAction(formData: FormData) {
+  const matchId = uuid.parse(formData.get("match_id"));
+  const db = await requireAdminDb();
+
+  const { data: match, error: matchError } = await db.from("matches").select("status").eq("id", matchId).single();
+  if (matchError) throw matchError;
+  if (match.status !== "approved") throw new Error("Only approved matches can be introduced.");
+
+  const { data: existing } = await db.from("introductions").select("id").eq("match_id", matchId).maybeSingle();
+  if (!existing) {
+    const { error } = await db.from("introductions").insert({ match_id: matchId, outcome: "in_progress" });
+    if (error) throw error;
+  }
+
+  revalidatePath("/admin", "layout");
+  redirect("/admin/intros");
+}
+
+export async function updateIntroductionAction(id: string, _prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  if (!uuid.safeParse(id).success) return { status: "error", message: "Unknown introduction." };
+  const parsed = adminIntroSchema.safeParse(readForm(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const db = await requireAdminDb();
+  const { error } = await db.from("introductions").update(parsed.data).eq("id", id);
+  if (error) return failed("update introduction", error);
+
+  revalidatePath("/admin", "layout");
+  return { status: "saved", message: "Introduction saved." };
+}
