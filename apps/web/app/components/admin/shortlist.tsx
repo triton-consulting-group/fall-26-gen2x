@@ -9,10 +9,10 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
   const { candidates, excluded, notes } = result;
 
   return (
-    <Panel title={`Partner shortlist (${candidates.length})`}>
+    <Panel title={`Pre-score shortlist (${candidates.length})`}>
       <p className="px-5 text-sm text-[#6d7885]">
-        Approved partners that pass the hard checks (expertise, availability, timeline, deal size). These are the
-        ones the matching engine sends to Claude for scoring.
+        Approved partners that pass the hard checks for expertise, availability, timeline, and deal size. This is the
+        pool a later scoring run would use. It is not a ranked match and has no fit score.
       </p>
       {notes.length ? (
         <ul className="mt-2 px-5 text-sm text-[#8a6d1f]">
@@ -23,7 +23,7 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
       ) : null}
 
       {candidates.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-[#6d7885]">No approved partner passes the checks for this client.</p>
+        <p className="px-5 py-4 text-sm text-[#6d7885]">No approved partner covers the needs read from this project.</p>
       ) : (
         <ul className="mt-2 divide-y divide-[#eef2f5]">
           {candidates.map(({ partner, matchedAreas }) => (
