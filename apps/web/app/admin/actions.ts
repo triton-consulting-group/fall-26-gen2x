@@ -116,10 +116,30 @@ export async function updateIntroductionAction(id: string, _prev: AdminFormState
   const parsed = adminIntroSchema.safeParse(readForm(formData));
   if (!parsed.success) return invalid(parsed.error);
 
+  const markSent = formData.get("intent") === "mark_sent";
+  const draft = parsed.data.email_draft;
+  if (markSent && !draft) {
+    return { status: "error", message: "Write the intro email before marking it sent." };
+  }
+
+  const update = {
+    email_draft: draft,
+    outcome: parsed.data.outcome,
+    deal_value: parsed.data.deal_value,
+    referral_fee: parsed.data.referral_fee,
+    sent_at: markSent ? (parsed.data.sent_at ?? new Date().toISOString()) : parsed.data.sent_at,
+    ...(markSent ? { final_email: draft } : {}),
+  };
+
   const db = await requireAdminDb();
-  const { error } = await db.from("introductions").update(parsed.data).eq("id", id);
+  const { error } = await db.from("introductions").update(update).eq("id", id);
   if (error) return failed("update introduction", error);
 
   revalidatePath("/admin", "layout");
-  return { status: "saved", message: "Introduction saved." };
+  return {
+    status: "saved",
+    message: markSent
+      ? "Recorded as sent. The email was not delivered, because sending is not connected yet."
+      : "Introduction saved.",
+  };
 }

@@ -6,7 +6,12 @@ import { expertiseFromDb, type ClientRow, type IntroductionRow, type MatchRow, t
 export type MatchWithPartner = MatchRow & { partner: Pick<PartnerRow, "id" | "company_name" | "expertise"> | null };
 export type MatchWithClient = MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null };
 export type IntroWithMatch = IntroductionRow & {
-  match: (MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null; partner: Pick<PartnerRow, "id" | "company_name"> | null }) | null;
+  match:
+    | (MatchRow & {
+        client: Pick<ClientRow, "id" | "company_name" | "contact_name" | "email"> | null;
+        partner: Pick<PartnerRow, "id" | "company_name" | "contact_name" | "email"> | null;
+      })
+    | null;
 };
 
 /** Normalize a partners row read from the database (expertise is stored as text). */
@@ -78,7 +83,9 @@ export async function listIntroductions() {
   return unwrap<IntroWithMatch[]>(
     await db
       .from("introductions")
-      .select("*, match:matches(*, client:clients(id, company_name), partner:partners(id, company_name))")
+      .select(
+        "*, match:matches(*, client:clients(id, company_name, contact_name, email), partner:partners(id, company_name, contact_name, email))",
+      )
       .order("created_at", { ascending: false }),
   );
 }
