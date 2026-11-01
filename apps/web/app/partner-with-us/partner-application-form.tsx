@@ -13,7 +13,8 @@ import { submitPartnerApplication, type FormValues, type SubmitState } from "./a
 
 const initialState: SubmitState = { status: "idle" };
 
-export function PartnerApplicationForm() {
+/** With a `token` the partner already exists, so only the expertise and fit fields are shown. */
+export function PartnerApplicationForm({ source, token }: { source?: string; token?: string }) {
   const [state, formAction, pending] = useActionState(submitPartnerApplication, initialState);
 
   if (state.status === "success") {
@@ -42,12 +43,14 @@ export function PartnerApplicationForm() {
         </p>
       )}
 
-      <fieldset className="flex flex-col gap-5">
-        <legend className="mb-4 text-lg font-semibold">About you</legend>
-        <TextField name="contact_name" label="Full name" required autoComplete="name" errors={errors.contact_name} defaultValue={text("contact_name")} />
-        <TextField name="company_name" label="Organization" required autoComplete="organization" errors={errors.company_name} defaultValue={text("company_name")} />
-        <TextField name="email" type="email" label="Work email" required autoComplete="email" errors={errors.email} defaultValue={text("email")} />
-      </fieldset>
+      {!token && (
+        <fieldset className="flex flex-col gap-5">
+          <legend className="mb-4 text-lg font-semibold">About you</legend>
+          <TextField name="contact_name" label="Full name" required autoComplete="name" errors={errors.contact_name} defaultValue={text("contact_name")} />
+          <TextField name="company_name" label="Organization" required autoComplete="organization" errors={errors.company_name} defaultValue={text("company_name")} />
+          <TextField name="email" type="email" label="Work email" required autoComplete="email" errors={errors.email} defaultValue={text("email")} />
+        </fieldset>
+      )}
 
       <fieldset className="flex flex-col gap-5">
         <legend className="mb-4 text-lg font-semibold">Your expertise</legend>
@@ -86,6 +89,9 @@ export function PartnerApplicationForm() {
         </div>
         <SelectField name="geographic_focus" label="Geographic focus" required options={GEOGRAPHIC_FOCUS_OPTIONS} errors={errors.geographic_focus} defaultValue={text("geographic_focus")} />
       </fieldset>
+
+      {source && <input type="hidden" name="source" value={source} />}
+      {token && <input type="hidden" name="detail_token" value={token} />}
 
       {/* Honeypot: hidden from people and screen readers. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">

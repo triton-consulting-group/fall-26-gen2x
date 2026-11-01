@@ -6,7 +6,7 @@ import { SelectField } from "@/app/components/form/fields";
 import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-intake";
 import { submitPartnerIntro } from "./actions";
 
-export function PartnerIntakeForm() {
+export function PartnerIntakeForm({ source }: { source?: string }) {
   return (
     <FormShell
       action={submitPartnerIntro}
@@ -14,6 +14,7 @@ export function PartnerIntakeForm() {
       successTitle="Thanks for your interest in joining our network."
       successMessage="Someone from Gen2X will follow up with you by email."
       footnote="We only use these details to follow up with you."
+      hiddenFields={{ source }}
     >
       {(errors, values) => (
         <fieldset className="flex flex-col gap-5">

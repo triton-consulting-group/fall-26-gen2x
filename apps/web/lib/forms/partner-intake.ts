@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EXPERTISE_OPTIONS } from "./partner-application";
-import { email, requiredPick, requiredText } from "./shared";
+import { email, requiredPick, requiredText, sourceTag } from "./shared";
 
 export { EXPERTISE_OPTIONS };
 
@@ -15,4 +15,5 @@ export const partnerIntroSchema = z.object({
   contact_name: requiredText("Name", 120),
   email: email(),
   expertise: requiredPick("Please choose your main area of expertise.", EXPERTISE_OPTIONS).transform((v) => [v]),
+  source: sourceTag(),
 });
