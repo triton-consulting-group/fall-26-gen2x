@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { updateIntroductionAction } from "@/app/admin/actions";
-import { IntroForm } from "@/app/components/admin/record-forms";
+import { IntroEditor } from "@/app/components/admin/intro-editor";
 import { formatDate, formatMoney, outcomeTone, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
 import { listIntroductions } from "@/lib/admin/queries";
 import { INTRO_OUTCOMES, labelFor } from "@/lib/admin/schema";
+
+function daysSince(iso: string) {
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+}
 
 export const metadata: Metadata = {
   title: "Intros | Match.Bio",
@@ -14,12 +17,14 @@ export default async function IntrosPage() {
   const intros = await listIntroductions();
   const won = intros.filter((i) => i.outcome === "won");
   const fees = won.reduce((sum, i) => sum + (i.referral_fee ?? 0), 0);
+  const unsent = intros.filter((i) => !i.sent_at).length;
+  const awaiting = intros.filter((i) => i.sent_at && (!i.outcome || i.outcome === "in_progress")).length;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Intros"
-        subtitle={`${intros.length} introductions · ${won.length} signed · ${formatMoney(fees)} in referral fees`}
+        subtitle={`${intros.length} introductions · ${unsent} not sent · ${awaiting} awaiting an outcome · ${won.length} signed · ${formatMoney(fees)} in referral fees`}
       />
       {intros.length === 0 ? (
         <Panel>
@@ -56,7 +61,10 @@ export default async function IntrosPage() {
                   {intro.outcome ? <Pill tone={outcomeTone[intro.outcome] ?? "neutral"}>{labelFor(INTRO_OUTCOMES, intro.outcome)}</Pill> : null}
                 </div>
               </div>
-              <IntroForm action={updateIntroductionAction.bind(null, intro.id)} intro={intro} />
+              {intro.sent_at && (!intro.outcome || intro.outcome === "in_progress") ? (
+                <p className="px-5 pt-2 text-sm text-[#8a6a1d]">{daysSince(intro.sent_at)} days since it was marked sent, with no outcome yet.</p>
+              ) : null}
+              <IntroEditor intro={intro} />
             </Panel>
           );
         })

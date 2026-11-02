@@ -65,6 +65,7 @@ export const adminPartnerSchema = z.object({
 });
 
 export const adminIntroSchema = z.object({
+  email_draft: optionalText("Draft", 10000),
   sent_at: z
     .string()
     .trim()
@@ -73,7 +74,6 @@ export const adminIntroSchema = z.object({
   outcome: optionalPick(INTRO_OUTCOMES),
   deal_value: money,
   referral_fee: money,
-  final_email: optionalText("Email", 10000),
 });
 
 export const partnerStatusSchema = z.enum(values(PARTNER_STATUSES));
