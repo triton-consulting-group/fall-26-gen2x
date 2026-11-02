@@ -3,7 +3,9 @@ import { findDuplicates, type IntakeIdentity } from "@/lib/intake/duplicates";
 import { requireAdminDb } from "./db";
 import { expertiseFromDb, type ClientRow, type IntroductionRow, type MatchRow, type PartnerRow } from "./schema";
 
-export type MatchWithPartner = MatchRow & { partner: Pick<PartnerRow, "id" | "company_name" | "expertise"> | null };
+export type MatchWithPartner = MatchRow & {
+  partner: Pick<PartnerRow, "id" | "company_name" | "expertise" | "availability" | "geographic_focus" | "capabilities" | "status"> | null;
+};
 export type MatchWithClient = MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null };
 export type IntroWithMatch = IntroductionRow & {
   match: (MatchRow & { client: Pick<ClientRow, "id" | "company_name"> | null; partner: Pick<PartnerRow, "id" | "company_name"> | null }) | null;
@@ -36,7 +38,7 @@ export async function getClient(id: string) {
     db.from("clients").select("*").eq("id", id).maybeSingle(),
     db
       .from("matches")
-      .select("*, partner:partners(id, company_name, expertise)")
+      .select("*, partner:partners(id, company_name, expertise, availability, geographic_focus, capabilities, status)")
       .eq("client_id", id)
       .order("fit_score", { ascending: false, nullsFirst: false }),
     db.from("introductions").select("id, match_id, matches!inner(client_id)").eq("matches.client_id", id),

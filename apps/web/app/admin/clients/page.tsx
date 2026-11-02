@@ -31,29 +31,42 @@ export default async function ClientsPage() {
         {clients.length === 0 ? (
           <p className="px-5 py-6 text-sm text-[#6d7885]">No clients yet. Submissions from /work-with-us will appear here.</p>
         ) : (
-          <Table head={["Company", "Contact", "Industry", "Needs", "Status", "Received"]}>
-            {clients.map((c) => (
-              <tr key={c.id} className="hover:bg-[#f9fbfc]">
-                <Td>
-                  <Link href={`/admin/clients/${c.id}`} className="font-semibold hover:underline">
-                    {c.company_name}
-                  </Link>
-                  <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
-                    <IntakeFlagPills duplicates={duplicates.get(c.id)} email={c.email} />
-                  </span>
-                </Td>
-                <Td>
-                  {c.contact_name}
-                  <span className="block text-[#6d7885]">{c.email}</span>
-                </Td>
-                <Td>{labelFor(INDUSTRY_OPTIONS, c.industry)}</Td>
-                <Td className="max-w-xs text-[#6d7885]">{needLabels(categorizeClient(c).needs).join(", ") || "—"}</Td>
-                <Td>
-                  <Pill tone={clientStatusTone[c.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, c.status)}</Pill>
-                </Td>
-                <Td className="whitespace-nowrap text-[#6d7885]">{formatDate(c.created_at)}</Td>
-              </tr>
-            ))}
+          <Table head={["Company", "Contact", "Status", "Open needs", "Received"]}>
+            {clients.map((c) => {
+              const needs = categorizeClient(c).needs;
+              const labels = needLabels(needs);
+              return (
+                <tr key={c.id} className="hover:bg-[#f9fbfc]">
+                  <Td>
+                    <Link href={`/admin/clients/${c.id}`} className="font-semibold hover:underline">
+                      {c.company_name}
+                    </Link>
+                    <span className="block text-[#6d7885]">{labelFor(INDUSTRY_OPTIONS, c.industry)}</span>
+                    <span className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
+                      <IntakeFlagPills duplicates={duplicates.get(c.id)} email={c.email} />
+                    </span>
+                  </Td>
+                  <Td>
+                    {c.contact_name}
+                    <span className="block text-[#6d7885]">{c.email}</span>
+                  </Td>
+                  <Td>
+                    <Pill tone={clientStatusTone[c.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, c.status)}</Pill>
+                  </Td>
+                  <Td className="max-w-xs">
+                    {labels.length ? (
+                      <>
+                        <span className="font-medium">{labels.length}</span>
+                        <span className="mt-0.5 block text-[#6d7885]">{labels.join(", ")}</span>
+                      </>
+                    ) : (
+                      <span className="text-[#6d7885]">—</span>
+                    )}
+                  </Td>
+                  <Td className="whitespace-nowrap text-[#6d7885]">{formatDate(c.created_at)}</Td>
+                </tr>
+              );
+            })}
           </Table>
         )}
       </Panel>
