@@ -50,6 +50,8 @@ export type ClientRow = {
   budget_range: string | null;
   timeline: string | null;
   technical_requirements: string | null;
+  /** Where the public dossier lookups start. Null until set or guessed from the email domain. */
+  website: string | null;
   status: ClientStatus;
   created_at: string;
 };
@@ -64,6 +66,7 @@ export type PartnerRow = {
   availability: string | null;
   preferred_deal_size: string | null;
   geographic_focus: string | null;
+  website: string | null;
   status: PartnerStatus;
   created_at: string;
 };

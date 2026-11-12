@@ -26,7 +26,7 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
         <p className="px-5 py-4 text-sm text-[#6d7885]">No approved partner covers the needs read from this project.</p>
       ) : (
         <ul className="mt-2 divide-y divide-[#eef2f5]">
-          {candidates.map(({ partner, matchedAreas }) => (
+          {candidates.map(({ partner, matchedAreas, fromDossier }) => (
             <li key={partner.id} className="flex flex-col gap-1 px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Link href={`/admin/partners/${partner.id}`} className="font-semibold hover:underline">
@@ -35,6 +35,7 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
                 {matchedAreas.map((a) => (
                   <Pill key={a} tone="info">
                     {labelFor(EXPERTISE_OPTIONS, a)}
+                    {fromDossier.includes(a) ? " (from website)" : ""}
                   </Pill>
                 ))}
               </div>

@@ -90,3 +90,20 @@ test("ranks by needs covered, then main need, then availability, and caps the li
   assert.deepEqual(ids(result.candidates), ["both", "tox-now", "tox-limited"]);
   assert.deepEqual(result.excluded.map((e) => [e.partner.id, e.reasons[0].code]), [["reg-only", "over_limit"]]);
 });
+
+test("counts areas from a partner's public dossier, and says which came from there", () => {
+  const result = prefilterPartners(toxClient, [partner("site-says-tox", { expertise: ["cmc"], dossierAreas: ["preclinical"] })]);
+  assert.deepEqual(ids(result.candidates), ["site-says-tox"]);
+  assert.deepEqual(result.candidates[0].fromDossier, ["preclinical"]);
+});
+
+test("reads client needs from the dossier only when the project description has none", () => {
+  const blank = { ...toxClient, project_scope: null, dossierNeeds: ["clinical" as const] };
+  const result = prefilterPartners(blank, [partner("tox"), partner("cro", { expertise: ["clinical"] })]);
+  assert.deepEqual(result.needs, ["clinical"]);
+  assert.deepEqual(ids(result.candidates), ["cro"]);
+  assert.match(result.notes[0], /public dossier/);
+
+  const stated = prefilterPartners({ ...toxClient, dossierNeeds: ["clinical"] }, [partner("tox")]);
+  assert.deepEqual(stated.needs, ["preclinical"]);
+});

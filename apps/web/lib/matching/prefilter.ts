@@ -9,6 +9,8 @@ export type PrefilterClient = {
   technical_requirements: string | null;
   budget_range: string | null;
   timeline: string | null;
+  /** Areas read from the client's public dossier. Used only when the project description gives none. */
+  dossierNeeds?: NeedArea[];
 };
 
 export type PrefilterPartner = {
@@ -19,13 +21,21 @@ export type PrefilterPartner = {
   availability: string | null;
   preferred_deal_size: string | null;
   status: string;
+  /** Areas read from the partner's public dossier (website). Added to expertise, never removed. */
+  dossierAreas?: NeedArea[];
 };
 
 export type ExclusionCode = "not_available" | "cannot_start_in_time" | "no_expertise_overlap" | "deal_size_too_large" | "already_matched" | "over_limit";
 
 export type Exclusion = { code: ExclusionCode; label: string };
 
-export type Candidate<P> = { partner: P; matchedAreas: NeedArea[]; rank: number };
+export type Candidate<P> = {
+  partner: P;
+  matchedAreas: NeedArea[];
+  /** Matched areas that came only from the partner's public dossier, not its application. */
+  fromDossier: NeedArea[];
+  rank: number;
+};
 
 export type PrefilterResult<P> = {
   /** What the client needs, read from the project description. */
@@ -61,10 +71,15 @@ export function prefilterPartners<P extends PrefilterPartner>(
   partners: readonly P[],
   { excludePartnerIds = [], limit = DEFAULT_LIMIT }: PrefilterOptions = {},
 ): PrefilterResult<P> {
-  const { needs } = categorizeClient(client);
+  let { needs } = categorizeClient(client);
   const skip = new Set(excludePartnerIds);
   const notes: string[] = [];
-  if (!needs.length) notes.push("No needs found in the project description, so expertise wasn't used to filter.");
+  if (!needs.length && client.dossierNeeds?.length) {
+    needs = client.dossierNeeds;
+    notes.push("The project description names no needs, so needs were read from the client's public dossier.");
+  } else if (!needs.length) {
+    notes.push("No needs found in the project description, so expertise wasn't used to filter.");
+  }
 
   const budget = SIZE_ORDER.indexOf(client.budget_range ?? "");
   if (budget === -1) notes.push("No budget given, so deal size wasn't used to filter.");
@@ -77,8 +92,10 @@ export function prefilterPartners<P extends PrefilterPartner>(
     if (partner.status !== "approved") continue;
 
     const reasons: Exclusion[] = [];
-    const expertise = partner.expertise ?? [];
+    const stated = partner.expertise ?? [];
+    const expertise = [...stated, ...(partner.dossierAreas ?? [])];
     const matchedAreas = needs.filter((n) => expertise.includes(n));
+    const fromDossier = matchedAreas.filter((a) => !stated.includes(a));
 
     if (skip.has(partner.id)) reasons.push({ code: "already_matched", label: "Already matched with this client" });
     if (partner.availability === "not_now") reasons.push({ code: "not_available", label: "Not taking projects right now" });
@@ -105,7 +122,7 @@ export function prefilterPartners<P extends PrefilterPartner>(
       (needs.length && matchedAreas.includes(needs[0]) ? 50 : 0) +
       (AVAILABILITY_RANK[partner.availability ?? ""] ?? 0) * 10 -
       (budget !== -1 && size !== -1 ? Math.abs(size - budget) : 0);
-    kept.push({ partner, matchedAreas, rank });
+    kept.push({ partner, matchedAreas, fromDossier, rank });
   }
 
   kept.sort((a, b) => b.rank - a.rank || a.partner.company_name.localeCompare(b.partner.company_name));
