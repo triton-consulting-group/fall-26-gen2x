@@ -10,7 +10,7 @@ import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill } from 
 import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
-import { dossierAreas } from "@/lib/dossier/areas";
+import { dossierAreas, dossierProfile } from "@/lib/dossier/areas";
 import { getDossier, getDossiers } from "@/lib/dossier/store";
 import { categorizeClient } from "@/lib/intake/categorize";
 import { prefilterPartners } from "@/lib/matching/prefilter";
@@ -30,10 +30,14 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
   ]);
   if (!client) notFound();
   const categories = categorizeClient(client);
-  // Public dossiers fill gaps in the forms: a partner's website can add expertise it didn't tick.
+  // Public dossiers fill gaps in the forms (a partner's website can add expertise it didn't tick)
+  // and help rank the shortlist that goes on to Claude.
   const shortlist = prefilterPartners(
     { ...client, dossierNeeds: dossierAreas(dossier) },
-    partners.map((p) => ({ ...p, dossierAreas: dossierAreas(partnerDossiers.get(p.id) ?? []) })),
+    partners.map((p) => {
+      const profile = dossierProfile(partnerDossiers.get(p.id) ?? []);
+      return { ...p, dossierAreas: profile.areas, dossierCertifications: profile.certifications, dossierText: profile.text };
+    }),
     { excludePartnerIds: matches.map((m) => m.partner_id) },
   );
 

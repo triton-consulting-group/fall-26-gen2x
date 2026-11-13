@@ -8,13 +8,13 @@
 //   npm run prefilter-notes > notes.txt
 
 import { createClient } from "@supabase/supabase-js";
-import { dossierAreas } from "../lib/dossier/areas.ts";
+import { dossierAreas, dossierProfile } from "../lib/dossier/areas.ts";
 import { runLookups } from "../lib/dossier/refresh.ts";
 import type { CompanyType, DossierFact, FactInput } from "../lib/dossier/types.ts";
 import { websiteFromEmail } from "../lib/dossier/website.ts";
 import { categorizeClient, type NeedArea } from "../lib/intake/categorize.ts";
 import { isPersonalEmail } from "../lib/intake/normalize.ts";
-import { prefilterPartners } from "../lib/matching/prefilter.ts";
+import { prefilterPartners, SHORTLIST_SIZE } from "../lib/matching/prefilter.ts";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -27,7 +27,7 @@ const lookup = process.argv.includes("--lookup");
 
 type Company = { id: string; company_name: string; email: string; website?: string | null; status: string };
 type Client = Company & { project_scope: string | null; technical_requirements: string | null; budget_range: string | null; timeline: string | null };
-type Partner = Company & { expertise: string | null; availability: string | null; preferred_deal_size: string | null };
+type Partner = Company & { expertise: string | null; capabilities: string | null; availability: string | null; preferred_deal_size: string | null };
 type Fact = Pick<DossierFact, "source" | "category" | "fact" | "source_url" | "data">;
 
 async function rows<T>(table: string, columns = "*") {
@@ -67,7 +67,7 @@ const say = (line = "") => out.push(line);
 
 say(`Pre-filter notes, ${new Date().toISOString().slice(0, 10)}`);
 say(`${clients.length} clients, ${partners.length} partners (${partners.filter((p) => p.status === "approved").length} approved). Dossiers: ${lookup ? "stored, plus live lookups" : "stored only"}.`);
-say("Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Dossier areas only add to a partner's expertise, never remove.");
+say(`Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Rank the rest by needs covered, credentials the website mentions (GLP/GMP/GCP) and words shared with the project; keep the top ${SHORTLIST_SIZE}. A credential the website doesn't mention lowers the rank, never rules a partner out.`);
 
 say();
 say("=".repeat(72));
@@ -103,7 +103,10 @@ for (const c of clients) {
   const already = matches.filter((m) => m.client_id === c.id).map((m) => m.partner_id);
   const result = prefilterPartners(
     { ...c, dossierNeeds: dossierAreas(f) as NeedArea[] },
-    partners.map((p) => ({ ...p, expertise: list(p.expertise), dossierAreas: dossierAreas(partnerFacts.get(p.id) ?? []) })),
+    partners.map((p) => {
+      const profile = dossierProfile(partnerFacts.get(p.id) ?? []);
+      return { ...p, expertise: list(p.expertise), dossierAreas: profile.areas, dossierCertifications: profile.certifications, dossierText: profile.text };
+    }),
     { excludePartnerIds: already },
   );
 
@@ -127,11 +130,13 @@ for (const c of clients) {
   say(`  Passes pre-filter (${result.candidates.length}):`);
   for (const cand of result.candidates) {
     say(`    + ${cand.partner.company_name} — covers ${cand.matchedAreas.join(", ") || "(no needs to compare)"}${cand.fromDossier.length ? ` (${cand.fromDossier.join(", ")} from website)` : ""}`);
+    if (cand.signals.length) say(`        ${cand.signals.join("; ")}`);
   }
-  const ruledOut = result.excluded.filter((e) => !e.reasons.some((r) => r.code === "already_matched"));
+  // "No project detail" applies to every partner and the note already says so.
+  const ruledOut = result.excluded.filter((e) => !e.reasons.some((r) => r.code === "already_matched" || r.code === "no_project_detail"));
   if (ruledOut.length) say(`  Ruled out (${ruledOut.length}):`);
   for (const e of ruledOut) say(`    - ${e.partner.company_name}: ${e.reasons.map((r) => r.label).join("; ")}`);
-  const matched = result.excluded.length - ruledOut.length;
+  const matched = result.excluded.filter((e) => e.reasons.some((r) => r.code === "already_matched")).length;
   if (matched) say(`  Already matched: ${matched}`);
 }
 

@@ -7,6 +7,7 @@ import { sameCompany, searchName } from "./names.ts";
 import { clearanceFacts } from "./openfda.ts";
 import { publicationFacts, pubmedDate } from "./pubmed.ts";
 import { isStale, planRefresh, type SourceResult } from "./refresh.ts";
+import type { DossierSource } from "./types.ts";
 import { basicSiteFacts, normalizeWebsite, websiteFromEmail } from "./website.ts";
 
 test("guesses a website from a work email, not from webmail or test domains", () => {
@@ -135,4 +136,14 @@ test("reads areas from website summaries and active trials", async () => {
     ]),
     ["discovery", "clinical"],
   );
+});
+
+test("a dossier profile lists credentials only when there's website text to check", async () => {
+  const { dossierProfile } = await import("./areas.ts");
+  const fact = (source: DossierSource, category: string, text: string) => ({ source, category, fact: text, data: {} });
+  const site = dossierProfile([fact("website", "service", "Runs GLP rodent toxicology studies"), fact("pubmed", "publication", "A cGMP paper")]);
+  assert.deepEqual(site.certifications, ["GLP"]);
+  assert.doesNotMatch(site.text, /cGMP/);
+  assert.equal(dossierProfile([fact("pubmed", "publication", "GLP paper")]).certifications, undefined);
+  assert.deepEqual(dossierProfile([fact("manual", "note", "ISO 13485 certified")]).certifications, ["ISO 13485"]);
 });

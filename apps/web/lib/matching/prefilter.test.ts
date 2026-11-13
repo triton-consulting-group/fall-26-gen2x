@@ -59,13 +59,60 @@ test("drops partners whose usual project is two or more sizes above the budget",
   assert.deepEqual(result.excluded[0].reasons.map((r) => r.code), ["deal_size_too_large"]);
 });
 
-test("skips rules it has no data for, and says so", () => {
+test("skips the deal size rule when there's no budget, and says so", () => {
   const result = prefilterPartners(
-    { project_scope: null, technical_requirements: null, budget_range: "not_sure", timeline: null },
-    [partner("any", { expertise: ["commercial"], preferred_deal_size: "over_1m" })],
+    { project_scope: "Toxicology study.", technical_requirements: null, budget_range: "not_sure", timeline: null },
+    [partner("any", { preferred_deal_size: "over_1m" })],
   );
   assert.deepEqual(ids(result.candidates), ["any"]);
-  assert.equal(result.notes.length, 2);
+  assert.deepEqual(result.notes, ["No budget given, so deal size wasn't used to filter."]);
+});
+
+test("picks no one when the client hasn't described the project", () => {
+  const blank = { project_scope: null, technical_requirements: null, budget_range: null, timeline: null };
+  const result = prefilterPartners(blank, [partner("a"), partner("b")]);
+  assert.equal(result.candidates.length, 0);
+  assert.deepEqual(result.excluded.map((e) => e.reasons[0].code), ["no_project_detail", "no_project_detail"]);
+  assert.match(result.notes[0], /Ask for project details/);
+});
+
+test("with a description but no areas, keeps partners whose profile shares its words", () => {
+  const client = { project_scope: "Liquid biopsy assay for early cancer detection.", technical_requirements: null, budget_range: null, timeline: null };
+  const result = prefilterPartners(client, [
+    partner("dx", { capabilities: "We validate liquid biopsy and cancer screening assays." }),
+    partner("chem", { capabilities: "Small molecule synthesis." }),
+  ]);
+  assert.deepEqual(result.needs, []);
+  assert.deepEqual(ids(result.candidates), ["dx"]);
+  assert.match(result.candidates[0].signals[0], /liquid, biopsy/);
+  assert.deepEqual(result.excluded[0].reasons.map((r) => r.code), ["no_shared_terms"]);
+});
+
+test("ranks partners up when their website states the expected credential, and only a little down when it doesn't", () => {
+  const result = prefilterPartners(toxClient, [
+    partner("silent-site", { dossierCertifications: [] }),
+    partner("no-site"),
+    partner("glp-site", { dossierCertifications: ["GLP"] }),
+  ]);
+  assert.deepEqual(ids(result.candidates), ["glp-site", "no-site", "silent-site"]);
+  assert.deepEqual(result.candidates[0].signals, ["Website mentions GLP"]);
+  assert.deepEqual(result.candidates[2].signals, ["Website doesn't mention GLP"]);
+  assert.equal(result.excluded.length, 0);
+});
+
+test("words shared with the project break ties between partners covering the same needs", () => {
+  const client = { ...toxClient, project_scope: "GLP toxicology for a peptide therapeutic." };
+  const result = prefilterPartners(client, [
+    partner("generic", { capabilities: "Rodent toxicology." }),
+    partner("peptide", { capabilities: "Rodent toxicology, with deep peptide experience." }),
+  ]);
+  assert.deepEqual(ids(result.candidates), ["peptide", "generic"]);
+});
+
+test("passes on five partners by default", () => {
+  const result = prefilterPartners(toxClient, Array.from({ length: 8 }, (_, i) => partner(`p${i}`)));
+  assert.equal(result.candidates.length, 5);
+  assert.equal(result.excluded.filter((e) => e.reasons[0].code === "over_limit").length, 3);
 });
 
 test("leaves out partners already matched with the client", () => {

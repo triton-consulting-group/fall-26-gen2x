@@ -1,13 +1,17 @@
-// Read development areas out of a dossier so the pre-filter can use them alongside the forms.
+// Read what the pre-filter needs out of a dossier: development areas, the quality credentials
+// a website mentions, and the website's text for comparing with a client's project.
 // Website summaries carry the areas Claude (or the keyword fallback) found; an active trial
 // means a client is doing clinical work now.
 
 import type { NeedArea } from "../intake/categorize.ts";
+import { findCertifications } from "./html.ts";
 import type { DossierFact } from "./types.ts";
 
 const AREAS = new Set<NeedArea>(["discovery", "preclinical", "cmc", "clinical", "regulatory", "quality", "business_development", "commercial"]);
 
 const ACTIVE_TRIAL = new Set(["RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING", "ENROLLING_BY_INVITATION"]);
+
+type Fact = Pick<DossierFact, "source" | "category" | "fact" | "data">;
 
 export function dossierAreas(facts: readonly Pick<DossierFact, "category" | "data">[]): NeedArea[] {
   const found = new Set<NeedArea>();
@@ -18,4 +22,18 @@ export function dossierAreas(facts: readonly Pick<DossierFact, "category" | "dat
     if (f.category === "trial" && ACTIVE_TRIAL.has(String(f.data?.status ?? ""))) found.add("clinical");
   }
   return [...found];
+}
+
+export type DossierProfile = {
+  areas: NeedArea[];
+  /** Credentials the website mentions. Undefined when there are no website or hand-added facts to check, so a missing one means nothing. */
+  certifications: string[] | undefined;
+  /** Website and hand-added facts, for comparing wording with a client's project. */
+  text: string;
+};
+
+export function dossierProfile(facts: readonly Fact[]): DossierProfile {
+  const site = facts.filter((f) => f.source === "website" || f.source === "manual");
+  const text = site.map((f) => f.fact).join("\n");
+  return { areas: dossierAreas(facts), certifications: site.length ? findCertifications(text) : undefined, text };
 }
