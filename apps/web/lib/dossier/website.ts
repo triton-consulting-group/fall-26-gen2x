@@ -110,10 +110,15 @@ async function summarizeWithClaude(companyName: string, type: CompanyType, pages
   const known = new Set(pages.map((p) => p.url));
   const home = pages[0].url;
   const at = (url: string) => (known.has(url) ? url : home);
-  return [
+  const facts: FactInput[] = [
     { source: "website", category: "summary", fact: parsed.summary, source_url: home, data: { areas: parsed.areas, model: response.model } },
     ...parsed.facts.slice(0, 12).map((f) => ({ source: "website" as const, category: f.category, fact: f.fact, source_url: at(f.source_url) })),
   ];
+  // Claude often skips credentials when it has many services to list, and the pre-filter ranks on
+  // them, so keep any the keyword check finds that Claude's facts don't already mention.
+  const mentioned = new Set(findCertifications(facts.map((f) => f.fact).join("\n")));
+  const missed = basicSiteFacts(pages).filter((f) => f.category === "certification" && !mentioned.has(f.fact.replace(/ \(mentioned.*\)$/, "")));
+  return [...facts, ...missed];
 }
 
 /** No API key: the site's own description, plus credentials the pages mention. */
