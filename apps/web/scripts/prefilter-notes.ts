@@ -8,7 +8,7 @@
 //   npm run prefilter-notes > notes.txt
 
 import { createClient } from "@supabase/supabase-js";
-import { dossierAreas, dossierProfile } from "../lib/dossier/areas.ts";
+import { dossierAreas, dossierMentionedAreas, dossierProfile } from "../lib/dossier/areas.ts";
 import { runLookups } from "../lib/dossier/refresh.ts";
 import type { CompanyType, DossierFact, FactInput } from "../lib/dossier/types.ts";
 import { websiteFromEmail } from "../lib/dossier/website.ts";
@@ -67,7 +67,7 @@ const say = (line = "") => out.push(line);
 
 say(`Pre-filter notes, ${new Date().toISOString().slice(0, 10)}`);
 say(`${clients.length} clients, ${partners.length} partners (${partners.filter((p) => p.status === "approved").length} approved). Dossiers: ${lookup ? "stored, plus live lookups" : "stored only"}.`);
-say(`Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Rank the rest by needs covered, credentials the website mentions (GLP/GMP/GCP) and words shared with the project; keep the top ${SHORTLIST_SIZE}. A credential the website doesn't mention lowers the rank, never rules a partner out.`);
+say(`Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Rank the rest by needs covered, credentials the website mentions (GLP/GMP/GCP), other needs the website only mentions, and words shared with the project; keep the top ${SHORTLIST_SIZE}. A credential the website doesn't mention lowers the rank, never rules a partner out.`);
 
 say();
 say("=".repeat(72));
@@ -85,7 +85,9 @@ for (const p of partners) {
   if (summary) say(`  Website: ${summary.fact.slice(0, 220)}`);
   if (certs.length) say(`  Credentials mentioned on site: ${[...new Set(certs)].join(", ")}`);
   const extra = fromSite.filter((a) => !stated.includes(a));
-  if (extra.length) say(`  Note: website also points to ${extra.join(", ")}, which the application doesn't list. The pre-filter counts these.`);
+  if (extra.length) say(`  Note: website's main services include ${extra.join(", ")}, which the application doesn't list. The pre-filter counts these.`);
+  const mentioned = dossierMentionedAreas(f).filter((a) => !stated.includes(a));
+  if (mentioned.length) say(`  Website also mentions ${mentioned.join(", ")} (not a main service, so it only helps ranking).`);
   const readSite = f.some((x) => x.source === "website");
   if (stated.includes("preclinical") && readSite && !certs.includes("GLP")) say("  Check: lists preclinical work but the website doesn't mention GLP.");
   if (stated.includes("cmc") && readSite && !certs.includes("GMP")) say("  Check: lists CMC/manufacturing but the website doesn't mention GMP.");
@@ -105,7 +107,7 @@ for (const c of clients) {
     { ...c, dossierNeeds: dossierAreas(f) as NeedArea[] },
     partners.map((p) => {
       const profile = dossierProfile(partnerFacts.get(p.id) ?? []);
-      return { ...p, expertise: list(p.expertise), dossierAreas: profile.areas, dossierCertifications: profile.certifications, dossierText: profile.text };
+      return { ...p, expertise: list(p.expertise), dossierAreas: profile.areas, dossierMentionedAreas: profile.mentionedAreas, dossierCertifications: profile.certifications, dossierText: profile.text };
     }),
     { excludePartnerIds: already },
   );

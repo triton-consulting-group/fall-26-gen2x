@@ -36,7 +36,7 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
     { ...client, dossierNeeds: dossierAreas(dossier) },
     partners.map((p) => {
       const profile = dossierProfile(partnerDossiers.get(p.id) ?? []);
-      return { ...p, dossierAreas: profile.areas, dossierCertifications: profile.certifications, dossierText: profile.text };
+      return { ...p, dossierAreas: profile.areas, dossierMentionedAreas: profile.mentionedAreas, dossierCertifications: profile.certifications, dossierText: profile.text };
     }),
     { excludePartnerIds: matches.map((m) => m.partner_id) },
   );

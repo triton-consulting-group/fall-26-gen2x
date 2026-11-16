@@ -5,8 +5,8 @@
 //   1. Hard checks drop clear mismatches (not approved, unavailable, can't start in time,
 //      no expertise overlap, deal size far over budget). Every exclusion has a reason.
 //   2. The rest are ranked and only the top SHORTLIST_SIZE go on. Ranking uses needs covered,
-//      the credentials a partner's website mentions, and words the partner's profile shares with
-//      the project. What a website leaves out only lowers a partner's rank; it never rules one out.
+//      the credentials a partner's website mentions, other needs its website touches on, and words
+//      the partner's profile shares with the project. What a website leaves out only lowers a partner's rank; it never rules one out.
 
 import { categorizeClient, type NeedArea } from "../intake/categorize.ts";
 
@@ -29,8 +29,10 @@ export type PrefilterPartner = {
   availability: string | null;
   preferred_deal_size: string | null;
   status: string;
-  /** Areas read from the partner's public dossier (website). Added to expertise, never removed. */
+  /** Main areas read from the partner's public dossier (website). Added to expertise, never removed. */
   dossierAreas?: NeedArea[];
+  /** Areas the website only mentions. They can raise a partner's rank but never qualify it. */
+  dossierMentionedAreas?: NeedArea[];
   /** Credentials the partner's website mentions. Undefined when no website was read. */
   dossierCertifications?: string[];
   /** Website facts, compared with the client's project wording. */
@@ -97,6 +99,7 @@ const PER_NEED = 100;
 const MAIN_NEED = 50;
 const CREDENTIAL_STATED = 30;
 const CREDENTIAL_NOT_SEEN = -20;
+const MENTIONED_ON_SITE = 15;
 const PER_SHARED_TERM = 10;
 const MAX_SHARED_TERMS = 4;
 const PER_AVAILABILITY = 10;
@@ -183,6 +186,13 @@ export function prefilterPartners<P extends PrefilterPartner>(
         rank += CREDENTIAL_NOT_SEEN;
         signals.push(`Website doesn't mention ${cred}`);
       }
+    }
+
+    // Other needs the website touches on, without offering them as a main service.
+    const alsoMentioned = needs.filter((n) => !matchedAreas.includes(n) && partner.dossierMentionedAreas?.includes(n));
+    if (alsoMentioned.length) {
+      rank += alsoMentioned.length * MENTIONED_ON_SITE;
+      signals.push(`Website also mentions ${alsoMentioned.join(", ")}`);
     }
 
     const top = shared.slice(0, MAX_SHARED_TERMS);

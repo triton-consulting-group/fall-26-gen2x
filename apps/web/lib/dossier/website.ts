@@ -1,5 +1,6 @@
 // Company website → dossier facts. Reads the home page plus a few "about" / "services" pages,
-// then asks Claude for a short summary and a list of facts, each tied to the page it came from.
+// then asks Claude for a short summary, a list of facts tied to the page each came from, and the
+// development areas the company works in, split into main offerings and passing mentions.
 // Without an ANTHROPIC_API_KEY it falls back to the page's own description and any quality
 // credentials it mentions.
 
@@ -40,7 +41,7 @@ export function normalizeWebsite(value: string | null | undefined) {
   }
 }
 
-type Page = { url: string; title: string | null; description: string | null; text: string };
+export type Page = { url: string; title: string | null; description: string | null; text: string };
 
 async function readPage(url: string, maxText: number): Promise<Page & { detailLinks: string[] }> {
   const page = await fetchPublic(url, "text/html");
@@ -69,8 +70,32 @@ const SiteFacts = z.object({
       }),
     )
     .describe("Up to 12 of the most useful facts for matching."),
-  areas: z.array(z.enum(AREAS)).describe("Development areas the company works in (partner) or needs help with (client)."),
+  areas: z
+    .array(
+      z.object({
+        area: z.enum(AREAS),
+        evidence: z.string().describe("A short quote or paraphrase from the pages that shows this area."),
+        level: z
+          .enum(["main", "mentioned"])
+          .describe("main: a dedicated service line, page or headline offering. mentioned: the pages touch on it, or it only supports another area."),
+      }),
+    )
+    .describe("Every development area the pages show, each with its evidence and level. Decide the level after writing the evidence."),
 });
+
+export type SiteSummary = z.infer<typeof SiteFacts>;
+export type AreaEvidence = SiteSummary["areas"][number];
+
+/** What counts as each area. Without it, Claude ticks every area a page mentions in passing. */
+const AREA_RUBRIC = `What counts as working in each area:
+- discovery: target ID/validation, screening, hit-to-lead, medicinal chemistry, antibody or library discovery, discovery research models.
+- preclinical: GLP or non-GLP toxicology, safety pharmacology, DMPK/PK, IND-enabling animal studies.
+- cmc: manufacturing drug substance or product, process development, formulation, GMP analytical and release testing.
+- clinical: designing, running or managing human trials (sites, monitoring, patient recruitment, Phase I units, trial data management). Lab testing of samples from trials (clinical bioanalysis) is NOT clinical; it belongs with the lab's own area.
+- regulatory: preparing or advising on regulatory strategy and submissions (IND, NDA, BLA, 510(k), meetings with FDA/EMA). Running studies "to support submissions" is NOT regulatory.
+- quality: QA consulting, audits, compliance programs offered as a service. Holding your own GLP/GMP/ISO certificates is NOT quality.
+- business_development: licensing, partnering, due diligence, fundraising advice.
+- commercial: market access, pricing, launch, sales.`;
 
 function instructions(type: CompanyType) {
   const role =
@@ -83,7 +108,10 @@ Rules:
 - Use only what the pages say. If the pages don't say something, leave it out. Never guess revenue, headcount or partners.
 - Every fact needs the URL of the page it came from, copied exactly from the page list.
 - Keep each fact short and specific ("Runs GLP rodent and non-rodent toxicology studies"), not marketing language.
-- If the pages are a parked domain, a login wall or a different company than the one named, say so in the summary and return no facts.`;
+- If the pages are a parked domain, a login wall or a different company than the one named, say so in the summary and return no facts or areas.
+- ${type === "partner" ? "For areas, an area is a service the company sells." : "For areas, an area is outside help the company's current work implies it needs."} Mark an area "main" only when it is a dedicated service line, page or headline offering; anything else is "mentioned".
+
+${AREA_RUBRIC}`;
 }
 
 async function summarizeWithClaude(companyName: string, type: CompanyType, pages: Page[]): Promise<FactInput[]> {
@@ -107,17 +135,32 @@ async function summarizeWithClaude(companyName: string, type: CompanyType, pages
   const parsed = response.parsed_output;
   if (!parsed) throw new Error(`No summary returned (stop reason: ${response.stop_reason})`);
 
+  return factsFromSummary(parsed, pages, response.model);
+}
+
+/** Turn Claude's summary into dossier facts. Kept separate from the API call so it can be tested. */
+export function factsFromSummary(parsed: SiteSummary, pages: Page[], model: string): FactInput[] {
   const known = new Set(pages.map((p) => p.url));
   const home = pages[0].url;
   const at = (url: string) => (known.has(url) ? url : home);
+  // "areas" holds only the main ones, which the pre-filter treats as expertise. Areas the site
+  // only mentions are kept apart: they can nudge a partner's rank but never qualify it.
+  const main = [...new Set(parsed.areas.filter((a) => a.level === "main").map((a) => a.area))];
+  const mentioned = [...new Set(parsed.areas.filter((a) => a.level === "mentioned").map((a) => a.area))].filter((a) => !main.includes(a));
   const facts: FactInput[] = [
-    { source: "website", category: "summary", fact: parsed.summary, source_url: home, data: { areas: parsed.areas, model: response.model } },
+    {
+      source: "website",
+      category: "summary",
+      fact: parsed.summary,
+      source_url: home,
+      data: { areas: main, mentioned_areas: mentioned, area_evidence: parsed.areas, model },
+    },
     ...parsed.facts.slice(0, 12).map((f) => ({ source: "website" as const, category: f.category, fact: f.fact, source_url: at(f.source_url) })),
   ];
   // Claude often skips credentials when it has many services to list, and the pre-filter ranks on
   // them, so keep any the keyword check finds that Claude's facts don't already mention.
-  const mentioned = new Set(findCertifications(facts.map((f) => f.fact).join("\n")));
-  const missed = basicSiteFacts(pages).filter((f) => f.category === "certification" && !mentioned.has(f.fact.replace(/ \(mentioned.*\)$/, "")));
+  const stated = new Set(findCertifications(facts.map((f) => f.fact).join("\n")));
+  const missed = basicSiteFacts(pages).filter((f) => f.category === "certification" && !stated.has(f.fact.replace(/ \(mentioned.*\)$/, "")));
   return [...facts, ...missed];
 }
 
@@ -128,7 +171,7 @@ export function basicSiteFacts(pages: Page[]): FactInput[] {
   const description = pages.map((p) => p.description).find(Boolean);
   if (description) {
     const { needs } = categorizeClient({ project_scope: description });
-    facts.push({ source: "website", category: "summary", fact: description, source_url: home.url, data: { areas: needs, model: null } });
+    facts.push({ source: "website", category: "summary", fact: description, source_url: home.url, data: { areas: needs, mentioned_areas: [], model: null } });
   }
   for (const page of pages) {
     for (const cert of findCertifications(page.text)) {

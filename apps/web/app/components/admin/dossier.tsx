@@ -1,7 +1,9 @@
 import { addDossierFactAction, deleteDossierFactAction, updateDossierFactAction } from "@/app/admin/dossier-actions";
+import { labelFor } from "@/lib/admin/schema";
 import { isStale } from "@/lib/dossier/refresh";
 import { SOURCE_LABELS, STALE_AFTER_DAYS, type CompanyType, type DossierFact } from "@/lib/dossier/types";
-import { websiteFromEmail } from "@/lib/dossier/website";
+import { websiteFromEmail, type AreaEvidence } from "@/lib/dossier/website";
+import { EXPERTISE_OPTIONS } from "@/lib/forms/partner-application";
 import { DossierRefresh } from "./dossier-refresh";
 import { formatDate, outlineButton, Panel, Pill } from "./ui";
 
@@ -95,6 +97,7 @@ function FactRow({ fact: f }: { fact: DossierFact }) {
         <Pill tone={f.category === "summary" ? "info" : "neutral"}>{CATEGORY_LABELS[f.category] ?? f.category}</Pill>
         <span className="min-w-0 flex-1 text-[#1c2430]">{f.fact}</span>
       </div>
+      {f.category === "summary" && Array.isArray(f.data?.area_evidence) ? <AreaList areas={f.data.area_evidence as AreaEvidence[]} /> : null}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6d7885]">
         {f.source_url ? (
           <a href={f.source_url} target="_blank" rel="noreferrer noopener" className="max-w-[22rem] truncate text-[#3d6c96] hover:underline">
@@ -123,5 +126,23 @@ function FactRow({ fact: f }: { fact: DossierFact }) {
         </form>
       </div>
     </li>
+  );
+}
+
+/** The areas Claude read from the website, main offerings first, each with the text that shows it. */
+function AreaList({ areas }: { areas: AreaEvidence[] }) {
+  if (!areas.length) return null;
+  const sorted = [...areas].sort((a, b) => Number(b.level === "main") - Number(a.level === "main"));
+  return (
+    <ul className="mt-2 flex flex-col gap-1 border-l-2 border-[#e3e9ef] pl-3 text-xs text-[#4a5562]">
+      {sorted.map((a) => (
+        <li key={`${a.level}-${a.area}`}>
+          <span className="font-semibold">{labelFor(EXPERTISE_OPTIONS, a.area)}</span>
+          <span className="text-[#6d7885]">{a.level === "main" ? " · main" : " · only mentioned"}</span>
+          {" — "}
+          {a.evidence}
+        </li>
+      ))}
+    </ul>
   );
 }

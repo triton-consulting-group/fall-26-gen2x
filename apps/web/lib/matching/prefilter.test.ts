@@ -154,3 +154,15 @@ test("reads client needs from the dossier only when the project description has 
   const stated = prefilterPartners({ ...toxClient, dossierNeeds: ["clinical"] }, [partner("tox")]);
   assert.deepEqual(stated.needs, ["preclinical"]);
 });
+
+test("areas a website only mentions raise a partner's rank but never qualify it", () => {
+  const client = { ...toxClient, project_scope: "GLP toxicology, then an IND submission." };
+  const result = prefilterPartners(client, [
+    partner("tox"),
+    partner("tox-mentions-reg", { dossierMentionedAreas: ["regulatory"] }),
+    partner("reg-mentioned-only", { expertise: ["discovery"], dossierMentionedAreas: ["regulatory", "preclinical"] }),
+  ]);
+  assert.deepEqual(ids(result.candidates), ["tox-mentions-reg", "tox"]);
+  assert.deepEqual(result.candidates[0].signals, ["Website also mentions regulatory"]);
+  assert.deepEqual(result.excluded[0].reasons.map((r) => r.code), ["no_expertise_overlap"]);
+});

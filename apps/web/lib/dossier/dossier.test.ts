@@ -147,3 +147,28 @@ test("a dossier profile lists credentials only when there's website text to chec
   assert.equal(dossierProfile([fact("pubmed", "publication", "GLP paper")]).certifications, undefined);
   assert.deepEqual(dossierProfile([fact("manual", "note", "ISO 13485 certified")]).certifications, ["ISO 13485"]);
 });
+
+test("a Claude summary keeps only main areas as areas, and the rest as mentioned", async () => {
+  const { factsFromSummary } = await import("./website.ts");
+  const { dossierProfile } = await import("./areas.ts");
+  const pages = [{ url: "https://lab.example", title: null, description: null, text: "We are a GLP-compliant facility." }];
+  const facts = factsFromSummary(
+    {
+      summary: "A preclinical CRO.",
+      facts: [{ category: "service", fact: "Runs rodent tox studies", source_url: "https://elsewhere.example" }],
+      areas: [
+        { area: "preclinical", level: "main", evidence: "General toxicology" },
+        { area: "clinical", level: "mentioned", evidence: "Clinical bioanalysis" },
+        { area: "preclinical", level: "mentioned", evidence: "DMPK" },
+      ],
+    },
+    pages,
+    "claude-opus-5-5",
+  );
+  assert.deepEqual(facts[0].data?.areas, ["preclinical"]);
+  assert.deepEqual(facts[0].data?.mentioned_areas, ["clinical"]);
+  assert.equal(facts[1].source_url, "https://lab.example");
+  assert.equal(facts.at(-1)?.fact, "GLP (mentioned on the website)");
+  const profile = dossierProfile(facts.map((f) => ({ ...f, data: f.data ?? {} })));
+  assert.deepEqual([profile.areas, profile.mentionedAreas, profile.certifications], [["preclinical"], ["clinical"], ["GLP"]]);
+});
