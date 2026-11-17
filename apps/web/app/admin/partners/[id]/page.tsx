@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updatePartnerAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
+import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerForm } from "@/app/components/admin/record-forms";
 import { BackLink, formatDate, matchStatusTone, PageHeader, Panel, partnerStatusTone, Pill } from "@/app/components/admin/ui";
+import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getPartner } from "@/lib/admin/queries";
 import { labelFor, MATCH_STATUSES, PARTNER_STATUSES } from "@/lib/admin/schema";
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
 export default async function PartnerDetailPage({ params }: PageProps<"/admin/partners/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { partner, matches, duplicates } = await getPartner(id);
+  const [{ partner, matches, duplicates }, notes] = await Promise.all([getPartner(id), listPrivateNotes("partner", id)]);
   if (!partner) notFound();
 
   return (
@@ -32,6 +34,7 @@ export default async function PartnerDetailPage({ params }: PageProps<"/admin/pa
       />
 
       <IntakeChecks kind="partner" duplicates={duplicates} email={partner.email} />
+      <PrivateNotes type="partner" companyId={partner.id} notes={notes} />
 
       <Panel title={`Matched clients (${matches.length})`}>
         {matches.length === 0 ? (

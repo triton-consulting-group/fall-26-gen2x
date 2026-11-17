@@ -4,8 +4,10 @@ import { updateClientAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { ClientNeeds, MatchReview } from "@/app/components/admin/match-review";
 import { ClientForm } from "@/app/components/admin/record-forms";
+import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerShortlist } from "@/app/components/admin/shortlist";
 import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
+import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
@@ -19,7 +21,11 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ client, matches, introducedMatchIds, duplicates }, partners] = await Promise.all([getClient(id), listPartners()]);
+  const [{ client, matches, introducedMatchIds, duplicates }, partners, notes] = await Promise.all([
+    getClient(id),
+    listPartners(),
+    listPrivateNotes("client", id),
+  ]);
   if (!client) notFound();
   const categories = categorizeClient(client);
   const shortlist = prefilterPartners(client, partners, { excludePartnerIds: matches.map((m) => m.partner_id) });
@@ -39,6 +45,7 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
       />
 
       <IntakeChecks kind="client" duplicates={duplicates} email={client.email} categories={categories} />
+      <PrivateNotes type="client" companyId={client.id} notes={notes} />
       <ClientNeeds
         categories={categories}
         projectScope={client.project_scope}
