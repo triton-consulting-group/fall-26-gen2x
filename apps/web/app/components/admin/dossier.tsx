@@ -1,4 +1,10 @@
-import { addDossierFactAction, deleteDossierFactAction, updateDossierFactAction } from "@/app/admin/dossier-actions";
+import {
+  addDossierFactAction,
+  deleteDossierFactAction,
+  hideDossierFactAction,
+  restoreDossierFactAction,
+  updateDossierFactAction,
+} from "@/app/admin/dossier-actions";
 import { labelFor } from "@/lib/admin/schema";
 import { isStale } from "@/lib/dossier/refresh";
 import { SOURCE_LABELS, STALE_AFTER_DAYS, type CompanyType, type DossierFact } from "@/lib/dossier/types";
@@ -37,7 +43,9 @@ export function DossierPanel({
   company: { id: string; email: string; website: string | null };
   facts: DossierFact[];
 }) {
-  const publicFacts = facts.filter((f) => f.kind === "public");
+  const allPublic = facts.filter((f) => f.kind === "public");
+  const publicFacts = allPublic.filter((f) => !f.hidden);
+  const hiddenFacts = allPublic.filter((f) => f.hidden);
   const lastFetched = publicFacts.filter((f) => f.source !== "manual").map((f) => f.fetched_at).sort().at(-1) ?? null;
   const stale = lastFetched !== null && isStale(publicFacts.filter((f) => f.source !== "manual"), STALE_AFTER_DAYS);
   // Summary first within each source, then the order the query returned (newest source date first).
@@ -46,8 +54,12 @@ export function DossierPanel({
   ).filter(([, list]) => list.length);
 
   return (
-    <Panel title="Public dossier">
-      <div className="flex flex-wrap items-center gap-2 px-5 pt-1 text-sm text-[#6d7885]">
+    <Panel title={`Public dossier (${publicFacts.length})`}>
+      <p className="px-5 pt-1 text-sm text-[#6d7885]">
+        Facts from public sources, each linked to where it came from. Removing a fact keeps it out of matching, and refreshes
+        won&apos;t add it back.
+      </p>
+      <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-sm text-[#6d7885]">
         {lastFetched ? <span>Last refreshed {formatDate(lastFetched)}</span> : <span>Not looked up yet</span>}
         {stale ? <Pill tone="warning">Due for a refresh</Pill> : null}
       </div>
@@ -71,6 +83,30 @@ export function DossierPanel({
           ))}
         </div>
       )}
+
+      {hiddenFacts.length ? (
+        <details className="border-t border-[#eef2f5] px-5 py-3 text-sm">
+          <summary className="cursor-pointer text-[#3d6c96]">
+            {hiddenFacts.length} removed {hiddenFacts.length === 1 ? "fact" : "facts"}
+          </summary>
+          <p className="mt-2 text-xs text-[#6d7885]">Removed facts aren&apos;t used for matching. Restore one to use it again.</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {hiddenFacts.map((f) => (
+              <li key={f.id} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 text-[#6d7885] line-through decoration-[#b8c2cc]">
+                  {SOURCE_LABELS[f.source] ?? f.source}: {f.fact}
+                </span>
+                <form action={restoreDossierFactAction}>
+                  <input type="hidden" name="id" value={f.id} />
+                  <button type="submit" className="shrink-0 text-xs text-[#3d6c96] hover:underline">
+                    Restore
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       <details className="border-t border-[#eef2f5] px-5 py-3 text-sm">
         <summary className="cursor-pointer text-[#3d6c96]">Add a fact by hand</summary>
@@ -118,7 +154,8 @@ function FactRow({ fact: f }: { fact: DossierFact }) {
             </div>
           </form>
         </details>
-        <form action={deleteDossierFactAction}>
+        {/* Like "Remove" on a private note. Hand-added facts are deleted; fetched ones are hidden so a refresh can't bring them back. */}
+        <form action={f.source === "manual" ? deleteDossierFactAction : hideDossierFactAction}>
           <input type="hidden" name="id" value={f.id} />
           <button type="submit" className="text-[#9a3b31] hover:underline">
             Remove

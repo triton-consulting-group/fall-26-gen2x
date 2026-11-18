@@ -88,7 +88,7 @@ test("with a description but no areas, keeps partners whose profile shares its w
   assert.deepEqual(result.excluded[0].reasons.map((r) => r.code), ["no_shared_terms"]);
 });
 
-test("ranks partners up when their website states the expected credential, and only a little down when it doesn't", () => {
+test("ranks partners up when their website states the expected credential, and never down when it doesn't", () => {
   const result = prefilterPartners(toxClient, [
     partner("silent-site", { dossierCertifications: [] }),
     partner("no-site"),
@@ -96,7 +96,8 @@ test("ranks partners up when their website states the expected credential, and o
   ]);
   assert.deepEqual(ids(result.candidates), ["glp-site", "no-site", "silent-site"]);
   assert.deepEqual(result.candidates[0].signals, ["Website mentions GLP"]);
-  assert.deepEqual(result.candidates[2].signals, ["Website doesn't mention GLP"]);
+  assert.equal(result.candidates[1].rank, result.candidates[2].rank);
+  assert.deepEqual(result.candidates[2].signals, []);
   assert.equal(result.excluded.length, 0);
 });
 
