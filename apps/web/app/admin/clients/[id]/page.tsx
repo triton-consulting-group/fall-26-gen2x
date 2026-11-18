@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { updateClientAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
+import { DossierPanel } from "@/app/components/admin/dossier";
 import { ClientNeeds, MatchReview } from "@/app/components/admin/match-review";
 import { ClientForm } from "@/app/components/admin/record-forms";
 import { PartnerShortlist } from "@/app/components/admin/shortlist";
@@ -9,6 +10,8 @@ import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill } from 
 import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
+import { dossierAreas, dossierProfile } from "@/lib/dossier/areas";
+import { getDossier, getDossiers } from "@/lib/dossier/store";
 import { categorizeClient } from "@/lib/intake/categorize";
 import { prefilterPartners } from "@/lib/matching/prefilter";
 
@@ -19,10 +22,24 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ client, matches, introducedMatchIds, duplicates }, partners] = await Promise.all([getClient(id), listPartners()]);
+  const [{ client, matches, introducedMatchIds, duplicates }, partners, dossier, partnerDossiers] = await Promise.all([
+    getClient(id),
+    listPartners(),
+    getDossier("client", id),
+    getDossiers("partner"),
+  ]);
   if (!client) notFound();
   const categories = categorizeClient(client);
-  const shortlist = prefilterPartners(client, partners, { excludePartnerIds: matches.map((m) => m.partner_id) });
+  // Public dossiers fill gaps in the forms (a partner's website can add expertise it didn't tick)
+  // and help rank the shortlist that goes on to Claude.
+  const shortlist = prefilterPartners(
+    { ...client, dossierNeeds: dossierAreas(dossier) },
+    partners.map((p) => {
+      const profile = dossierProfile(partnerDossiers.get(p.id) ?? []);
+      return { ...p, dossierAreas: profile.areas, dossierMentionedAreas: profile.mentionedAreas, dossierCertifications: profile.certifications, dossierText: profile.text };
+    }),
+    { excludePartnerIds: matches.map((m) => m.partner_id) },
+  );
 
   return (
     <div className="flex max-w-5xl flex-col gap-5">
@@ -45,6 +62,7 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
         budgetRange={client.budget_range}
         timeline={client.timeline}
       />
+      <DossierPanel type="client" company={client} facts={dossier} />
       <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
       <PartnerShortlist result={shortlist} />
 

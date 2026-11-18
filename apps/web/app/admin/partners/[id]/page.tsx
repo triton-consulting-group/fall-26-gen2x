@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updatePartnerAction } from "@/app/admin/actions";
+import { DossierPanel } from "@/app/components/admin/dossier";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { PartnerForm } from "@/app/components/admin/record-forms";
 import { BackLink, formatDate, matchStatusTone, PageHeader, Panel, partnerStatusTone, Pill } from "@/app/components/admin/ui";
 import { getPartner } from "@/lib/admin/queries";
+import { getDossier } from "@/lib/dossier/store";
 import { labelFor, MATCH_STATUSES, PARTNER_STATUSES } from "@/lib/admin/schema";
 
 export const metadata: Metadata = {
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
 export default async function PartnerDetailPage({ params }: PageProps<"/admin/partners/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { partner, matches, duplicates } = await getPartner(id);
+  const [{ partner, matches, duplicates }, dossier] = await Promise.all([getPartner(id), getDossier("partner", id)]);
   if (!partner) notFound();
 
   return (
@@ -32,6 +34,7 @@ export default async function PartnerDetailPage({ params }: PageProps<"/admin/pa
       />
 
       <IntakeChecks kind="partner" duplicates={duplicates} email={partner.email} />
+      <DossierPanel type="partner" company={partner} facts={dossier} />
 
       <Panel title={`Matched clients (${matches.length})`}>
         {matches.length === 0 ? (

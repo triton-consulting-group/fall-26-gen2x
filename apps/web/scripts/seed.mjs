@@ -1,4 +1,5 @@
-// Sample data for demos and local development. All companies and people are made up.
+// Sample data for demos and local development. All people are made up, and so are all
+// companies except the "public dossier demo" rows below.
 //
 //   npm run seed            replace the sample rows (real rows are never touched)
 //   npm run seed -- --clear remove the sample rows only
@@ -56,6 +57,21 @@ const clients = [
     project_scope: "Pre-IND package for an oral small molecule: CMC summary, formulation work and the pre-IND meeting request.",
     budget_range: "50k_150k", timeline: "1_3_months",
   },
+  // Public dossier demo: real public companies, so "Refresh public data" finds real website,
+  // ClinicalTrials.gov, FDA 510(k) and PubMed records. Only their names and websites are real.
+  // The contacts and intake answers are made up; these companies never submitted a form.
+  {
+    id: id(110), company_name: "Recursion Pharmaceuticals", contact_name: "Demo Contact", email: "demo@recursion.example", website: "https://www.recursion.com", industry: "biotech", status: "details_received", created_at: daysAgo(5),
+    project_scope: "IND-enabling GLP toxicology and PK studies for a new small-molecule oncology candidate.",
+    budget_range: "500k_1m", timeline: "3_6_months",
+  },
+  {
+    id: id(111), company_name: "Butterfly Network", contact_name: "Demo Contact", email: "demo@butterfly.example", website: "https://www.butterflynetwork.com", industry: "medical_device", status: "details_received", created_at: daysAgo(6),
+    project_scope: "Regulatory strategy and a 510(k) submission for a new AI feature on a handheld ultrasound.",
+    budget_range: "50k_150k", timeline: "1_3_months",
+  },
+  // Intro form only, no project description: the pre-filter reads its needs from the dossier.
+  { id: id(112), company_name: "Arcturus Therapeutics", contact_name: "Demo Contact", email: "demo@arcturus.example", website: "https://arcturusrx.com", industry: "biotech", status: "new", created_at: daysAgo(2) },
 ];
 
 const partners = [
@@ -67,6 +83,11 @@ const partners = [
   { id: id(206), company_name: "Cedar Tox Labs", contact_name: "Skyler Grant", email: "skyler@cedartox.example", expertise: "preclinical,quality", capabilities: "GLP toxicology, rodent and non-rodent, 28- and 90-day repeat dose.", availability: "1_3_months", preferred_deal_size: "over_1m", geographic_focus: "us", status: "pending", created_at: daysAgo(2) },
   { id: id(207), company_name: "Lumen Assays", contact_name: "Rowan Diaz", email: "rowan@lumenassays.example", expertise: "discovery,cmc", capabilities: "Cell-based assay development and validation; potency assays for biologics release.", availability: "now", preferred_deal_size: "50k_150k", geographic_focus: "san_diego", status: "reviewing", created_at: daysAgo(6) },
   // A second application from Helix Phage Labs (201): flagged as a possible duplicate (same company name).
+  // Public dossier demo (see the note above the demo clients). Inotiv only ticks discovery on its
+  // made-up application; its website adds preclinical, which the pre-filter picks up.
+  { id: id(209), company_name: "Medpace", contact_name: "Demo Contact", email: "demo@medpace.example", website: "https://www.medpace.com", expertise: "clinical,regulatory", capabilities: "Full-service clinical CRO for Phase I–IV trials.", availability: "now", preferred_deal_size: "over_1m", geographic_focus: "global", status: "approved", created_at: daysAgo(45) },
+  { id: id(210), company_name: "Inotiv", contact_name: "Demo Contact", email: "demo@inotiv.example", website: "https://www.inotiv.com", expertise: "discovery", capabilities: "Drug discovery and development services.", availability: "now", preferred_deal_size: "500k_1m", geographic_focus: "us", status: "approved", created_at: daysAgo(44) },
+  { id: id(211), company_name: "Frontage Laboratories", contact_name: "Demo Contact", email: "demo@frontage.example", website: "https://www.frontagelab.com", expertise: "preclinical,cmc", capabilities: "Bioanalysis, DMPK, safety assessment and CMC services.", availability: "limited", preferred_deal_size: "150k_500k", geographic_focus: "global", status: "approved", created_at: daysAgo(43) },
   { id: id(208), company_name: "Helix Phage Labs LLC", contact_name: "Morgan Ellis", email: "bd@helixphage.example", expertise: "discovery", capabilities: "Phage display discovery campaigns.", availability: "now", preferred_deal_size: "50k_150k", geographic_focus: "san_diego", status: "pending", created_at: daysAgo(1) },
 ];
 
@@ -100,6 +121,10 @@ const tables = [
 ];
 
 async function clear() {
+  // Dossier facts point at companies without a foreign key, so remove them by company id.
+  const companyIds = [...clients, ...partners].map((r) => r.id);
+  const facts = await db.from("dossier_facts").delete().in("company_id", companyIds);
+  if (facts.error && facts.error.code !== "PGRST205") throw new Error(`clearing dossier_facts: ${facts.error.message}`);
   // Children first, because of the foreign keys.
   for (const [table, rows] of tables) {
     const { error } = await db.from(table).delete().in("id", rows.map((r) => r.id));

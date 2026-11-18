@@ -38,6 +38,9 @@ const AREA_TERMS: Record<NeedArea, string[]> = {
   preclinical: [
     "preclinical",
     "pre-clinical",
+    "nonclinical",
+    "non-clinical",
+    "safety assessment",
     "ind-enabling",
     "toxicology",
     "tox",
