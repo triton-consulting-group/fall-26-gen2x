@@ -23,6 +23,8 @@ export type DossierFact = FactInput & {
   source_date: string | null;
   data: Record<string, unknown>;
   edited: boolean;
+  /** Hidden by an admin: kept out of the dossier and the pre-filter, and not re-added on refresh. */
+  hidden: boolean;
   fetched_at: string;
   created_at: string;
 };

@@ -114,7 +114,7 @@ Rules:
 ${AREA_RUBRIC}`;
 }
 
-async function summarizeWithClaude(companyName: string, type: CompanyType, pages: Page[]): Promise<FactInput[]> {
+async function summarizeWithClaude(companyName: string, type: CompanyType, pages: Page[], avoid: string[]): Promise<FactInput[]> {
   const client = new Anthropic();
   const pageList = pages
     .map((p) => `<page url="${p.url}">\nTitle: ${p.title ?? "(none)"}\nDescription: ${p.description ?? "(none)"}\n\n${p.text}\n</page>`)
@@ -128,7 +128,7 @@ async function summarizeWithClaude(companyName: string, type: CompanyType, pages
     fallbacks: "default",
     output_config: { effort: "low", format: betaZodOutputFormat(SiteFacts) },
     system: instructions(type),
-    messages: [{ role: "user", content: `Company: ${companyName}\n\n${pageList}` }],
+    messages: [{ role: "user", content: `Company: ${companyName}\n\n${pageList}${avoidNote(avoid)}` }],
   });
 
   if (response.stop_reason === "refusal") throw new Error("Claude declined to summarize this site");
@@ -164,6 +164,12 @@ export function factsFromSummary(parsed: SiteSummary, pages: Page[], model: stri
   return [...facts, ...missed];
 }
 
+/** Facts an admin hid. Claude is asked to leave them out; the refresh also drops close matches. */
+function avoidNote(avoid: string[]) {
+  if (!avoid.length) return "";
+  return `\n\nAn admin removed these facts from the dossier. Don't include them or anything that says the same thing:\n${avoid.map((f) => `- ${f}`).join("\n")}`;
+}
+
 /** No API key: the site's own description, plus credentials the pages mention. */
 export function basicSiteFacts(pages: Page[]): FactInput[] {
   const home = pages[0];
@@ -182,11 +188,11 @@ export function basicSiteFacts(pages: Page[]): FactInput[] {
   return facts;
 }
 
-export async function websiteFacts(companyName: string, type: CompanyType, website: string): Promise<FactInput[]> {
+export async function websiteFacts(companyName: string, type: CompanyType, website: string, avoid: string[] = []): Promise<FactInput[]> {
   const pages = await readCompanySite(website);
   if (!process.env.ANTHROPIC_API_KEY) return basicSiteFacts(pages);
   try {
-    return await summarizeWithClaude(companyName, type, pages);
+    return await summarizeWithClaude(companyName, type, pages, avoid);
   } catch (error) {
     // A failed summary shouldn't lose the whole source; keep the basic facts and say why.
     const reason = error instanceof Anthropic.APIError ? `Claude API error ${error.status}` : (error as Error).message;

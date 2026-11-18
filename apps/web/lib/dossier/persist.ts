@@ -2,8 +2,8 @@
 // check) and the bulk refresh script, so both write facts the same way.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { planRefresh, runLookups } from "./refresh.ts";
-import type { CompanyType, DossierFact } from "./types.ts";
+import { planRefresh, runLookups, type StoredFact } from "./refresh.ts";
+import type { CompanyType } from "./types.ts";
 import { websiteFromEmail } from "./website.ts";
 
 export const COMPANY_TABLE = { client: "clients", partner: "partners" } as const;
@@ -24,14 +24,17 @@ export async function refreshCompany(db: SupabaseClient, type: CompanyType, id: 
     if (saveError) throw saveError;
   }
 
-  const results = await runLookups({ id, company_name: company.company_name, website }, type);
-  const { data: existing, error: readError } = await db
+  const { data, error: readError } = await db
     .from("dossier_facts")
-    .select("id, source, category, source_url, kind, edited")
+    .select("id, source, category, fact, source_url, kind, edited, hidden")
     .eq("company_type", type)
     .eq("company_id", id);
   if (readError) throw readError;
-  const { remove, insert } = planRefresh((existing ?? []) as Pick<DossierFact, "id" | "source" | "category" | "source_url" | "kind" | "edited">[], results);
+  const existing = (data ?? []) as StoredFact[];
+  const avoid = existing.filter((f) => f.hidden && f.source === "website").map((f) => f.fact);
+
+  const results = await runLookups({ id, company_name: company.company_name, website }, type, avoid);
+  const { remove, insert } = planRefresh(existing, results);
 
   if (remove.length) {
     const { error: deleteError } = await db.from("dossier_facts").delete().in("id", remove);

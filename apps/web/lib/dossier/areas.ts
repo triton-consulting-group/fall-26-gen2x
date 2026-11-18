@@ -11,11 +11,13 @@ const AREAS = new Set<NeedArea>(["discovery", "preclinical", "cmc", "clinical", 
 
 const ACTIVE_TRIAL = new Set(["RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING", "ENROLLING_BY_INVITATION"]);
 
-type Fact = Pick<DossierFact, "source" | "category" | "fact" | "data">;
+type Fact = Pick<DossierFact, "source" | "category" | "fact" | "data"> & { hidden?: boolean };
+type AreaFact = Pick<DossierFact, "category" | "data"> & { hidden?: boolean };
 
-export function dossierAreas(facts: readonly Pick<DossierFact, "category" | "data">[]): NeedArea[] {
+export function dossierAreas(facts: readonly AreaFact[]): NeedArea[] {
   const found = new Set<NeedArea>();
   for (const f of facts) {
+    if (f.hidden) continue;
     if (f.category === "summary" && Array.isArray(f.data?.areas)) {
       for (const a of f.data.areas) if (AREAS.has(a as NeedArea)) found.add(a as NeedArea);
     }
@@ -25,9 +27,10 @@ export function dossierAreas(facts: readonly Pick<DossierFact, "category" | "dat
 }
 
 /** Areas the website touches on without offering them as a main service. Never used as expertise. */
-export function dossierMentionedAreas(facts: readonly Pick<DossierFact, "category" | "data">[]): NeedArea[] {
+export function dossierMentionedAreas(facts: readonly AreaFact[]): NeedArea[] {
   const found = new Set<NeedArea>();
   for (const f of facts) {
+    if (f.hidden) continue;
     if (f.category === "summary" && Array.isArray(f.data?.mentioned_areas)) {
       for (const a of f.data.mentioned_areas) if (AREAS.has(a as NeedArea)) found.add(a as NeedArea);
     }
@@ -47,7 +50,8 @@ export type DossierProfile = {
 };
 
 export function dossierProfile(facts: readonly Fact[]): DossierProfile {
-  const site = facts.filter((f) => f.source === "website" || f.source === "manual");
+  // Facts an admin hid don't count for anything.
+  const site = facts.filter((f) => !f.hidden && (f.source === "website" || f.source === "manual"));
   const text = site.map((f) => f.fact).join("\n");
   return { areas: dossierAreas(facts), mentionedAreas: dossierMentionedAreas(facts), certifications: site.length ? findCertifications(text) : undefined, text };
 }
