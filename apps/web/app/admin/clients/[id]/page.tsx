@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { updateClientAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
+import { DossierPanel } from "@/app/components/admin/dossier";
 import { ClientNeeds, MatchReview } from "@/app/components/admin/match-review";
 import { ClientForm } from "@/app/components/admin/record-forms";
 import { PrivateNotes } from "@/app/components/admin/private-notes";
@@ -11,6 +12,8 @@ import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
+import { dossierAreas, dossierProfile } from "@/lib/dossier/areas";
+import { getDossier, getDossiers } from "@/lib/dossier/store";
 import { categorizeClient } from "@/lib/intake/categorize";
 import { prefilterPartners } from "@/lib/matching/prefilter";
 
@@ -21,14 +24,25 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ client, matches, introducedMatchIds, duplicates }, partners, notes] = await Promise.all([
+  const [{ client, matches, introducedMatchIds, duplicates }, partners, notes, dossier, partnerDossiers] = await Promise.all([
     getClient(id),
     listPartners(),
     listPrivateNotes("client", id),
+    getDossier("client", id),
+    getDossiers("partner"),
   ]);
   if (!client) notFound();
   const categories = categorizeClient(client);
-  const shortlist = prefilterPartners(client, partners, { excludePartnerIds: matches.map((m) => m.partner_id) });
+  // Public facts fill gaps in the forms and rank the shortlist. Private notes stay out of that pass.
+  const publicDossier = dossier.filter((fact) => fact.kind === "public");
+  const shortlist = prefilterPartners(
+    { ...client, dossierNeeds: dossierAreas(publicDossier) },
+    partners.map((p) => {
+      const profile = dossierProfile((partnerDossiers.get(p.id) ?? []).filter((fact) => fact.kind === "public"));
+      return { ...p, dossierAreas: profile.areas, dossierMentionedAreas: profile.mentionedAreas, dossierCertifications: profile.certifications, dossierText: profile.text };
+    }),
+    { excludePartnerIds: matches.map((m) => m.partner_id) },
+  );
 
   return (
     <div className="flex max-w-5xl flex-col gap-5">
@@ -45,13 +59,14 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
       />
 
       <IntakeChecks kind="client" duplicates={duplicates} email={client.email} categories={categories} />
-      <PrivateNotes type="client" companyId={client.id} notes={notes} />
       <ClientNeeds
         categories={categories}
         projectScope={client.project_scope}
         budgetRange={client.budget_range}
         timeline={client.timeline}
       />
+      <DossierPanel type="client" company={client} facts={dossier} />
+      <PrivateNotes type="client" companyId={client.id} notes={notes} />
       <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
       <PartnerShortlist result={shortlist} />
 
