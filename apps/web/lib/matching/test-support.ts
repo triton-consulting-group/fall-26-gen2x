@@ -1,4 +1,4 @@
-// Synthetic data and an in-memory fake Supabase client (select / eq / in / order) for the matching tests.
+// Synthetic data and an in-memory fake Supabase client for the matching tests.
 // Everything here is made up (CONTRIBUTING: no real client data in tests). Not imported by app code.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -53,6 +53,8 @@ export function baseTables() {
       { id: LAKESIDE, company_name: "Lakeside Labs (synthetic)", expertise: "preclinical", capabilities: "Rodent toxicology studies", availability: "limited", preferred_deal_size: "150k_500k", geographic_focus: "boston", status: "approved", ...base },
       { id: OTHER_PARTNER, company_name: "Elsewhere Inc (synthetic)", expertise: "preclinical", capabilities: "GLP toxicology", availability: "now", preferred_deal_size: "150k_500k", geographic_focus: "austin", status: "pending", ...base },
     ],
+    matches: [] as Record<string, unknown>[],
+    match_runs: [] as Record<string, unknown>[],
     dossier_facts: [
       fact({ company_type: "client", company_id: CLIENT, fact: "Lead program is a small-molecule oncology drug" }),
       fact({ company_type: "partner", company_id: HARBOR, category: "certification", fact: "GLP (mentioned on the website)" }),
@@ -72,13 +74,15 @@ type Row = Record<string, unknown>;
 export type FakeOptions = {
   /** Make dossier_facts ignore every filter, to prove the code filters again itself. */
   leakyFacts?: boolean;
+  /** Make save_match_run fail, like a database error that rolls the transaction back. */
+  rpcError?: boolean;
   /** Error to return when reading dossier_facts. */
   factsError?: { code: string };
 };
 
 /** Minimal stand-in for the Supabase query builder: select / eq / in / order / maybeSingle. */
 export function fakeDb(tables: Tables, options: FakeOptions = {}) {
-  const log = { factQueries: [] as { eq: [string, unknown][]; in: [string, unknown[]][] }[] };
+  const log = { rpc: [] as { name: string; args: Row }[], factQueries: [] as { eq: [string, unknown][]; in: [string, unknown[]][] }[] };
 
   function from(name: string) {
     let rows = [...((tables as unknown as Record<string, Row[]>)[name] ?? [])];
@@ -108,5 +112,26 @@ export function fakeDb(tables: Tables, options: FakeOptions = {}) {
     return builder;
   }
 
-  return { db: { from } as unknown as SupabaseClient, log };
+  async function rpc(name: string, args: Row) {
+    log.rpc.push({ name, args });
+    if (options.rpcError) return { data: null, error: { message: "boom" } };
+    // One transaction: the run and every match go in together.
+    const runId = `20000000-0000-4000-8000-${String(tables.match_runs.length + 1).padStart(12, "0")}`;
+    tables.match_runs.push({ id: runId, client_id: args.p_client_id });
+    for (const m of args.p_matches as Row[]) tables.matches.push({ ...m, run_id: runId, client_id: args.p_client_id });
+    return { data: runId, error: null };
+  }
+
+  return { db: { from, rpc } as unknown as SupabaseClient, log };
+}
+
+/** Rows as the real service would load them: public facts only, keyed by company id. */
+export function publicFactsLoader(tables: Tables) {
+  return async (type: "client" | "partner", ids: readonly string[]) => {
+    const map = new Map<string, DossierFact[]>();
+    for (const f of tables.dossier_facts) {
+      if (f.company_type === type && ids.includes(f.company_id) && f.kind === "public") map.set(f.company_id, [...(map.get(f.company_id) ?? []), f]);
+    }
+    return map;
+  };
 }

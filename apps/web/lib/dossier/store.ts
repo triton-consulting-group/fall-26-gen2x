@@ -25,11 +25,15 @@ export async function getDossier(type: CompanyType, id: string) {
   return (data ?? []) as DossierFact[];
 }
 
-/** Dossier facts for many companies at once, keyed by company id (for the pre-filter). */
-export async function getDossiers(type: CompanyType, ids?: readonly string[]) {
+/**
+ * Dossier facts for many companies at once, keyed by company id (for the pre-filter).
+ * Pass `kind` to read only public or only private facts; without it every row is returned.
+ */
+export async function getDossiers(type: CompanyType, ids?: readonly string[], kind?: "public" | "private") {
   const db = await requireAdminDb();
   let query = db.from("dossier_facts").select("*").eq("company_type", type);
   if (ids) query = query.in("company_id", ids);
+  if (kind) query = query.eq("kind", kind);
   const { data, error } = await query;
   if (missingTable(error)) return new Map<string, DossierFact[]>();
   if (error) throw error;
