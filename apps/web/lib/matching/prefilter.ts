@@ -6,7 +6,8 @@
 //      no expertise overlap, deal size far over budget). Every exclusion has a reason.
 //   2. The rest are ranked and only the top SHORTLIST_SIZE go on. Ranking uses needs covered,
 //      the credentials a partner's website mentions, other needs its website touches on, and words
-//      the partner's profile shares with the project. What a website leaves out only lowers a partner's rank; it never rules one out.
+//      the partner's profile shares with the project. Website data can only help a partner: what a
+//      website leaves out never lowers its rank or rules it out, since sites are often incomplete.
 
 import { categorizeClient, type NeedArea } from "../intake/categorize.ts";
 
@@ -98,7 +99,6 @@ const EXPECTED_CREDENTIAL: Partial<Record<NeedArea, string>> = { preclinical: "G
 const PER_NEED = 100;
 const MAIN_NEED = 50;
 const CREDENTIAL_STATED = 30;
-const CREDENTIAL_NOT_SEEN = -20;
 const MENTIONED_ON_SITE = 15;
 const PER_SHARED_TERM = 10;
 const MAX_SHARED_TERMS = 4;
@@ -173,18 +173,13 @@ export function prefilterPartners<P extends PrefilterPartner>(
     const signals: string[] = [];
     let rank = matchedAreas.length * PER_NEED + (needs.length && matchedAreas.includes(needs[0]) ? MAIN_NEED : 0);
 
-    // A credential the website states is a good sign. One it doesn't mention lowers the rank a
-    // little, since a site can simply leave it out. With no website read, neither applies.
-    const certs = partner.dossierCertifications;
+    // A credential the website states is a good sign. One it doesn't mention changes nothing:
+    // sites are often out of date, so the partner gets the benefit of the doubt.
     for (const area of matchedAreas) {
       const cred = EXPECTED_CREDENTIAL[area];
-      if (!cred || !certs) continue;
-      if (certs.includes(cred)) {
+      if (cred && partner.dossierCertifications?.includes(cred)) {
         rank += CREDENTIAL_STATED;
         signals.push(`Website mentions ${cred}`);
-      } else {
-        rank += CREDENTIAL_NOT_SEEN;
-        signals.push(`Website doesn't mention ${cred}`);
       }
     }
 

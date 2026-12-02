@@ -59,14 +59,14 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
       />
 
       <IntakeChecks kind="client" duplicates={duplicates} email={client.email} categories={categories} />
+      <DossierPanel type="client" company={client} facts={dossier} />
+      <PrivateNotes type="client" companyId={client.id} notes={notes} />
       <ClientNeeds
         categories={categories}
         projectScope={client.project_scope}
         budgetRange={client.budget_range}
         timeline={client.timeline}
       />
-      <DossierPanel type="client" company={client} facts={dossier} />
-      <PrivateNotes type="client" companyId={client.id} notes={notes} />
       <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
       <PartnerShortlist result={shortlist} />
 

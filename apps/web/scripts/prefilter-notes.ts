@@ -43,7 +43,7 @@ const [clients, partners, matches] = await Promise.all([
 ]);
 
 const stored = new Map<string, Fact[]>();
-const facts = await db.from("dossier_facts").select("company_id, source, category, fact, source_url, data");
+const facts = await db.from("dossier_facts").select("company_id, source, category, fact, source_url, data").eq("hidden", false);
 if (facts.error && facts.error.code !== "PGRST205") throw new Error(`dossier_facts: ${facts.error.message}`);
 for (const f of (facts.data ?? []) as (Fact & { company_id: string })[]) stored.set(f.company_id, [...(stored.get(f.company_id) ?? []), f]);
 
@@ -67,7 +67,7 @@ const say = (line = "") => out.push(line);
 
 say(`Pre-filter notes, ${new Date().toISOString().slice(0, 10)}`);
 say(`${clients.length} clients, ${partners.length} partners (${partners.filter((p) => p.status === "approved").length} approved). Dossiers: ${lookup ? "stored, plus live lookups" : "stored only"}.`);
-say(`Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Rank the rest by needs covered, credentials the website mentions (GLP/GMP/GCP), other needs the website only mentions, and words shared with the project; keep the top ${SHORTLIST_SIZE}. A credential the website doesn't mention lowers the rank, never rules a partner out.`);
+say(`Rules: approved partners only; drop if not available, can't start in time, no expertise overlap, or deal size 2+ sizes over budget. Rank the rest by needs covered, credentials the website mentions (GLP/GMP/GCP), other needs the website only mentions, and words shared with the project; keep the top ${SHORTLIST_SIZE}. Website data only helps: a credential the website doesn't mention changes nothing.`);
 
 say();
 say("=".repeat(72));
@@ -89,8 +89,8 @@ for (const p of partners) {
   const mentioned = dossierMentionedAreas(f).filter((a) => !stated.includes(a));
   if (mentioned.length) say(`  Website also mentions ${mentioned.join(", ")} (not a main service, so it only helps ranking).`);
   const readSite = f.some((x) => x.source === "website");
-  if (stated.includes("preclinical") && readSite && !certs.includes("GLP")) say("  Check: lists preclinical work but the website doesn't mention GLP.");
-  if (stated.includes("cmc") && readSite && !certs.includes("GMP")) say("  Check: lists CMC/manufacturing but the website doesn't mention GMP.");
+  if (stated.includes("preclinical") && readSite && !certs.includes("GLP")) say("  Check: lists preclinical work but the website doesn't mention GLP (doesn't affect ranking).");
+  if (stated.includes("cmc") && readSite && !certs.includes("GMP")) say("  Check: lists CMC/manufacturing but the website doesn't mention GMP (doesn't affect ranking).");
   if (!f.length) say(`  No public dossier${isPersonalEmail(p.email) ? " (personal email, so no website to start from)" : ""}.`);
   for (const e of lookupErrors.get(p.id) ?? []) say(`  Lookup failed: ${e}`);
 }
