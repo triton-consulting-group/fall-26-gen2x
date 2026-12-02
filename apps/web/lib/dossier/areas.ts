@@ -1,5 +1,5 @@
 // Read what the pre-filter needs out of a dossier: development areas (main and only mentioned), the quality credentials
-// a website mentions, and the website's text for comparing with a client's project.
+// a website mentions, and the website's text (plus articles from admin-added news sites) for comparing with a client's project.
 // Website summaries carry the areas Claude (or the keyword fallback) found; an active trial
 // means a client is doing clinical work now.
 
@@ -45,13 +45,18 @@ export type DossierProfile = {
   mentionedAreas: NeedArea[];
   /** Credentials the website mentions. Undefined when there are no website or hand-added facts to check, so a missing one means nothing. */
   certifications: string[] | undefined;
-  /** Website and hand-added facts, for comparing wording with a client's project. */
+  /** Website, hand-added and news-site facts, for comparing wording with a client's project. */
   text: string;
 };
 
 export function dossierProfile(facts: readonly Fact[]): DossierProfile {
   // Facts an admin hid don't count for anything.
-  const site = facts.filter((f) => !f.hidden && (f.source === "website" || f.source === "manual"));
-  const text = site.map((f) => f.fact).join("\n");
-  return { areas: dossierAreas(facts), mentionedAreas: dossierMentionedAreas(facts), certifications: site.length ? findCertifications(text) : undefined, text };
+  const shown = facts.filter((f) => !f.hidden);
+  const site = shown.filter((f) => f.source === "website" || f.source === "manual");
+  // Articles from admin-added sites only add words to compare. They never set areas or credentials:
+  // news about a company is a weaker signal than what it says it does.
+  const articles = shown.filter((f) => f.category === "article");
+  const text = [...site, ...articles].map((f) => f.fact).join("\n");
+  const siteText = site.map((f) => f.fact).join("\n");
+  return { areas: dossierAreas(facts), mentionedAreas: dossierMentionedAreas(facts), certifications: site.length ? findCertifications(siteText) : undefined, text };
 }

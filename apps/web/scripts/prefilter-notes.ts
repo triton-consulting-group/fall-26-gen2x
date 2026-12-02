@@ -10,6 +10,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { dossierAreas, dossierMentionedAreas, dossierProfile } from "../lib/dossier/areas.ts";
 import { runLookups } from "../lib/dossier/refresh.ts";
+import { activeFacts, loadSources } from "../lib/dossier/sources.ts";
 import type { CompanyType, DossierFact, FactInput } from "../lib/dossier/types.ts";
 import { websiteFromEmail } from "../lib/dossier/website.ts";
 import { categorizeClient, type NeedArea } from "../lib/intake/categorize.ts";
@@ -43,15 +44,17 @@ const [clients, partners, matches] = await Promise.all([
 ]);
 
 const stored = new Map<string, Fact[]>();
-const facts = await db.from("dossier_facts").select("company_id, source, category, fact, source_url, data").eq("hidden", false);
+// Public facts only, like the dashboard's pre-filter, and only from sources that are turned on.
+const sources = await loadSources(db);
+const facts = await db.from("dossier_facts").select("company_id, source, category, fact, source_url, data").eq("hidden", false).eq("kind", "public");
 if (facts.error && facts.error.code !== "PGRST205") throw new Error(`dossier_facts: ${facts.error.message}`);
 for (const f of (facts.data ?? []) as (Fact & { company_id: string })[]) stored.set(f.company_id, [...(stored.get(f.company_id) ?? []), f]);
 
 const lookupErrors = new Map<string, string[]>();
 async function dossierFor(company: Company, type: CompanyType): Promise<Fact[]> {
-  if (stored.has(company.id) || !lookup) return stored.get(company.id) ?? [];
+  if (stored.has(company.id) || !lookup) return activeFacts(stored.get(company.id) ?? [], sources, type);
   const website = company.website ?? websiteFromEmail(company.email);
-  const results = await runLookups({ id: company.id, company_name: company.company_name, website }, type);
+  const results = await runLookups({ id: company.id, company_name: company.company_name, website }, type, [], sources);
   lookupErrors.set(company.id, results.flatMap((r) => (r.ok || r.error === "No website on file" ? [] : [`${r.source}: ${r.error}`])));
   return results.flatMap((r) => (r.ok ? r.facts : [])).map((f: FactInput) => ({ ...f, data: f.data ?? {} }));
 }

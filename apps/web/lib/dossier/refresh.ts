@@ -1,10 +1,12 @@
-// Run every public lookup for one company and work out what to store. Sources run in parallel
-// and fail independently: a ClinicalTrials.gov outage keeps the old trial facts and still
+// Run every enabled public lookup for one company and work out what to store. Sources run in
+// parallel and fail independently: a slow site search keeps that source's old facts and still
 // refreshes the website. Facts an admin edited or hid are never replaced or re-added.
 
 import { clinicalTrialFacts } from "./clinicaltrials.ts";
 import { deviceClearanceFacts } from "./openfda.ts";
 import { publicationFactsFor } from "./pubmed.ts";
+import { siteSearchFacts } from "./site-search.ts";
+import { activeSources, DEFAULT_SOURCES, type SourceConfig, type SourceKind } from "./sources.ts";
 import type { CompanyType, DossierFact, DossierSource, FactInput } from "./types.ts";
 import { websiteFacts } from "./website.ts";
 
@@ -13,31 +15,34 @@ export type DossierCompany = { id: string; company_name: string; website: string
 export type SourceResult = { source: DossierSource; ok: true; facts: FactInput[] } | { source: DossierSource; ok: false; error: string };
 
 /** `avoid` holds website facts an admin hid, so the summary leaves them out. */
-type Lookup = (company: DossierCompany, type: CompanyType, avoid: string[]) => Promise<FactInput[]>;
+type Lookup = (company: DossierCompany, type: CompanyType, source: SourceConfig, avoid: string[]) => Promise<FactInput[]>;
 
-/** Which public sources apply to each kind of company. */
-export const LOOKUPS: Record<CompanyType, Partial<Record<DossierSource, Lookup>>> = {
-  client: {
-    website: (c, t, avoid) => websiteFacts(c.company_name, t, c.website!, avoid),
-    clinicaltrials: (c) => clinicalTrialFacts(c.company_name),
-    openfda: (c) => deviceClearanceFacts(c.company_name),
-    pubmed: (c) => publicationFactsFor(c.company_name),
-  },
-  partner: {
-    website: (c, t, avoid) => websiteFacts(c.company_name, t, c.website!, avoid),
-    pubmed: (c) => publicationFactsFor(c.company_name),
-  },
+/** How each kind of source is looked up. Built-in lookups store facts under their own key. */
+export const LOOKUPS: Record<SourceKind, Lookup> = {
+  website: (c, t, s, avoid) => withKey(websiteFacts(c.company_name, t, c.website!, avoid), s),
+  clinicaltrials: (c, _t, s) => withKey(clinicalTrialFacts(c.company_name), s),
+  openfda: (c, _t, s) => withKey(deviceClearanceFacts(c.company_name), s),
+  pubmed: (c, _t, s) => withKey(publicationFactsFor(c.company_name), s),
+  site_search: (c, t, s) => siteSearchFacts(c.company_name, t, c.website, s),
 };
 
-export async function runLookups(company: DossierCompany, type: CompanyType, avoid: string[] = []): Promise<SourceResult[]> {
-  const entries = Object.entries(LOOKUPS[type]) as [DossierSource, Lookup][];
+async function withKey(facts: Promise<FactInput[]>, source: SourceConfig) {
+  return (await facts).map((f) => ({ ...f, source: source.key }));
+}
+
+export async function runLookups(
+  company: DossierCompany,
+  type: CompanyType,
+  avoid: string[] = [],
+  sources: readonly SourceConfig[] = DEFAULT_SOURCES,
+): Promise<SourceResult[]> {
   return Promise.all(
-    entries.map(async ([source, lookup]): Promise<SourceResult> => {
-      if (source === "website" && !company.website) return { source, ok: false, error: "No website on file" };
+    activeSources(sources, type).map(async (source): Promise<SourceResult> => {
+      if (source.kind === "website" && !company.website) return { source: source.key, ok: false, error: "No website on file" };
       try {
-        return { source, ok: true, facts: await lookup(company, type, avoid) };
+        return { source: source.key, ok: true, facts: await LOOKUPS[source.kind](company, type, source, avoid) };
       } catch (error) {
-        return { source, ok: false, error: (error as Error).message || "Lookup failed" };
+        return { source: source.key, ok: false, error: (error as Error).message || "Lookup failed" };
       }
     }),
   );
@@ -45,7 +50,8 @@ export async function runLookups(company: DossierCompany, type: CompanyType, avo
 
 /**
  * What to change in dossier_facts after a run: for each source that answered, drop its old
- * public facts and add the new ones. Facts an admin edited or hid are kept, and a new fact
+ * public facts and add the new ones; facts from sources that were turned off go too. Facts an
+ * admin edited or hid are kept, and a new fact
  * that is the same item as one of them is skipped, so a hidden fact doesn't come back.
  */
 export type StoredFact = {
@@ -59,11 +65,13 @@ export type StoredFact = {
   hidden?: boolean;
 };
 
-export function planRefresh(existing: readonly StoredFact[], results: readonly SourceResult[]) {
+export function planRefresh(existing: readonly StoredFact[], results: readonly SourceResult[], activeKeys?: ReadonlySet<string>) {
   const answered = new Set(results.filter((r) => r.ok).map((r) => r.source));
   const pinned = existing.filter((f) => f.edited || f.hidden);
+  // Unedited facts go when their source answered (they are replaced) or has been turned off.
+  const turnedOff = (f: StoredFact) => activeKeys !== undefined && f.source !== "manual" && !activeKeys.has(f.source);
   const remove = existing
-    .filter((f) => f.kind === "public" && !f.edited && !f.hidden && answered.has(f.source as DossierSource))
+    .filter((f) => f.kind === "public" && !f.edited && !f.hidden && (answered.has(f.source) || turnedOff(f)))
     .map((f) => f.id);
   const insert = results.flatMap((r) => (r.ok ? r.facts.filter((f) => !pinned.some((p) => sameItem(p, f))) : []));
   return { remove, insert };
