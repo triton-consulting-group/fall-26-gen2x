@@ -9,6 +9,8 @@ import { PartnerForm } from "@/app/components/admin/record-forms";
 import { BackLink, formatDate, matchStatusTone, PageHeader, Panel, partnerStatusTone, Pill } from "@/app/components/admin/ui";
 import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getPartner } from "@/lib/admin/queries";
+import { getSources } from "@/lib/dossier/source-store";
+import { activeFacts } from "@/lib/dossier/sources";
 import { getDossier } from "@/lib/dossier/store";
 import { labelFor, MATCH_STATUSES, PARTNER_STATUSES } from "@/lib/admin/schema";
 
@@ -19,12 +21,14 @@ export const metadata: Metadata = {
 export default async function PartnerDetailPage({ params }: PageProps<"/admin/partners/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ partner, matches, duplicates }, notes, dossier] = await Promise.all([
+  const [{ partner, matches, duplicates }, notes, allFacts, sources] = await Promise.all([
     getPartner(id),
     listPrivateNotes("partner", id),
     getDossier("partner", id),
+    getSources(),
   ]);
   if (!partner) notFound();
+  const dossier = activeFacts(allFacts, sources, "partner");
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
@@ -40,7 +44,7 @@ export default async function PartnerDetailPage({ params }: PageProps<"/admin/pa
       />
 
       <IntakeChecks kind="partner" duplicates={duplicates} email={partner.email} />
-      <DossierPanel type="partner" company={partner} facts={dossier} />
+      <DossierPanel type="partner" company={partner} facts={dossier} sources={sources} />
       <PrivateNotes type="partner" companyId={partner.id} notes={notes} />
 
       <Panel title={`Matched clients (${matches.length})`}>

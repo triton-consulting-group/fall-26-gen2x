@@ -3,6 +3,7 @@ import Link from "next/link";
 import { IntroEditor } from "@/app/components/admin/intro-editor";
 import { formatDate, formatMoney, outcomeTone, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
 import { listIntroductions } from "@/lib/admin/queries";
+import { getGmailStatus } from "@/lib/email/status-store";
 import { INTRO_OUTCOMES, labelFor } from "@/lib/admin/schema";
 
 function daysSince(iso: string) {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function IntrosPage() {
-  const intros = await listIntroductions();
+  const [intros, gmail] = await Promise.all([listIntroductions(), getGmailStatus()]);
   const won = intros.filter((i) => i.outcome === "won");
   const fees = won.reduce((sum, i) => sum + (i.referral_fee ?? 0), 0);
   const unsent = intros.filter((i) => !i.sent_at).length;
@@ -64,7 +65,7 @@ export default async function IntrosPage() {
               {intro.sent_at && (!intro.outcome || intro.outcome === "in_progress") ? (
                 <p className="px-5 pt-2 text-sm text-[#8a6a1d]">{daysSince(intro.sent_at)} days since it was marked sent, with no outcome yet.</p>
               ) : null}
-              <IntroEditor intro={intro} />
+              <IntroEditor intro={intro} gmail={gmail} />
             </Panel>
           );
         })

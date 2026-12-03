@@ -2,7 +2,8 @@
 
 export type CompanyType = "client" | "partner";
 
-export type DossierSource = "website" | "clinicaltrials" | "openfda" | "pubmed" | "manual";
+/** The key of the source a fact came from (see sources.ts), or "manual" for facts an admin added. */
+export type DossierSource = string;
 
 /** A fact a fetcher found, before it is stored. */
 export type FactInput = {
@@ -23,16 +24,10 @@ export type DossierFact = FactInput & {
   source_date: string | null;
   data: Record<string, unknown>;
   edited: boolean;
+  /** Hidden by an admin: kept out of the dossier and the pre-filter, and not re-added on refresh. */
+  hidden: boolean;
   fetched_at: string;
   created_at: string;
-};
-
-export const SOURCE_LABELS: Record<string, string> = {
-  website: "Company website",
-  clinicaltrials: "ClinicalTrials.gov",
-  openfda: "FDA 510(k) database",
-  pubmed: "PubMed",
-  manual: "Added by an admin",
 };
 
 /** Public facts older than this are due for a refresh. */

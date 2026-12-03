@@ -14,6 +14,8 @@ import {
   type AdminFieldErrors,
   type AdminFormState,
 } from "@/lib/admin/forms";
+import { GmailError } from "@/lib/email/gmail";
+import { deliverIntro } from "@/lib/email/intro";
 import { normalizeRecord } from "@/lib/intake/normalize";
 
 // Every action checks the admin password itself (requireAdminDb), because Server Actions
@@ -116,10 +118,16 @@ export async function updateIntroductionAction(id: string, _prev: AdminFormState
   const parsed = adminIntroSchema.safeParse(readForm(formData));
   if (!parsed.success) return invalid(parsed.error);
 
-  const markSent = formData.get("intent") === "mark_sent";
+  const intent = formData.get("intent");
+  const markSent = intent === "mark_sent";
+  // Draft in, or send from, the connected Gen2X Gmail inbox (lib/email/intro.ts).
+  const viaGmail = intent === "gmail_draft" || intent === "gmail_send";
   const draft = parsed.data.email_draft;
   if (markSent && !draft) {
     return { status: "error", message: "Write the intro email before marking it sent." };
+  }
+  if (viaGmail && !draft) {
+    return { status: "error", message: "Write the intro email first." };
   }
 
   const update = {
@@ -127,7 +135,8 @@ export async function updateIntroductionAction(id: string, _prev: AdminFormState
     outcome: parsed.data.outcome,
     deal_value: parsed.data.deal_value,
     referral_fee: parsed.data.referral_fee,
-    sent_at: markSent ? (parsed.data.sent_at ?? new Date().toISOString()) : parsed.data.sent_at,
+    // Gmail sends set the date themselves once the email has actually gone out.
+    ...(viaGmail ? {} : { sent_at: markSent ? (parsed.data.sent_at ?? new Date().toISOString()) : parsed.data.sent_at }),
     ...(markSent ? { final_email: draft } : {}),
   };
 
@@ -135,11 +144,20 @@ export async function updateIntroductionAction(id: string, _prev: AdminFormState
   const { error } = await db.from("introductions").update(update).eq("id", id);
   if (error) return failed("update introduction", error);
 
+  if (viaGmail) {
+    try {
+      const result = await deliverIntro(db, id, draft!, intent === "gmail_send");
+      revalidatePath("/admin", "layout");
+      return result.ok ? { status: "saved", message: result.message } : { status: "error", message: result.message };
+    } catch (err) {
+      console.error("[admin] gmail intro failed", err instanceof GmailError ? `${err.status} ${err.message}` : err);
+      return { status: "error", message: err instanceof GmailError ? `Gmail didn't accept it: ${err.message}` : "Couldn't reach Gmail. Please try again." };
+    }
+  }
+
   revalidatePath("/admin", "layout");
   return {
     status: "saved",
-    message: markSent
-      ? "Recorded as sent. The email was not delivered, because sending is not connected yet."
-      : "Introduction saved.",
+    message: markSent ? "Recorded as sent. Use this when the email went out some other way." : "Introduction saved.",
   };
 }

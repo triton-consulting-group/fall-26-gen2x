@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { updateIntroductionAction } from "@/app/admin/actions";
 import { SelectField, TextAreaField, TextField } from "@/app/components/form/fields";
 import type { AdminFieldErrors, AdminFormState } from "@/lib/admin/forms";
 import type { IntroWithMatch } from "@/lib/admin/queries";
 import { INTRO_OUTCOMES } from "@/lib/admin/schema";
+import type { GmailStatus } from "@/lib/email/connection";
+import { introSubject } from "@/lib/email/intro-format";
 import { outlineButton, primaryButton } from "./ui";
 
 const initial: AdminFormState = { status: "idle" };
@@ -16,12 +19,17 @@ function party(name: string | undefined, email: string | undefined) {
   return name || email || "Unknown";
 }
 
-export function IntroEditor({ intro }: { intro: IntroWithMatch }) {
+/** Columns added by the gmail_intro_sending migration. */
+type GmailFields = { gmail_draft_id?: string | null; gmail_message_id?: string | null; sent_from?: string | null };
+
+export function IntroEditor({ intro, gmail }: { intro: IntroWithMatch & GmailFields; gmail: GmailStatus }) {
   const [state, formAction, pending] = useActionState(updateIntroductionAction.bind(null, intro.id), initial);
   const errors: AdminFieldErrors = state.status === "error" ? (state.fieldErrors ?? {}) : {};
   const client = intro.match?.client;
   const partner = intro.match?.partner;
-  const subject = `Introduction: ${client?.company_name ?? "client"} and ${partner?.company_name ?? "partner"}`;
+  const subject = introSubject(client?.company_name, partner?.company_name);
+  const connected = gmail.state === "connected";
+  const sentFromGmail = Boolean(intro.gmail_message_id);
 
   return (
     <form
@@ -29,6 +37,10 @@ export function IntroEditor({ intro }: { intro: IntroWithMatch }) {
       onSubmit={(event) => {
         event.preventDefault();
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        if (submitter?.getAttribute("value") === "gmail_send" && gmail.state === "connected") {
+          const ok = window.confirm(`Send this intro from ${gmail.email} to ${client?.email ?? "the client"} and ${partner?.email ?? "the partner"}? It can't be unsent.`);
+          if (!ok) return;
+        }
         const formData = new FormData(event.currentTarget, submitter instanceof HTMLElement ? submitter : undefined);
         startTransition(() => formAction(formData));
       }}
@@ -43,21 +55,27 @@ export function IntroEditor({ intro }: { intro: IntroWithMatch }) {
           <span className="text-[#6d7885]">Subject </span>
           {subject}
         </p>
-        <p className="mt-2 text-[#6d7885]">The subject is shown here only. The saved email is the draft below.</p>
+        {connected ? (
+          <p className="mt-1">
+            <span className="text-[#6d7885]">From </span>
+            {intro.sent_from ?? gmail.email}
+          </p>
+        ) : null}
+        {intro.gmail_draft_id && !sentFromGmail ? <p className="mt-2 text-[#2f6b45]">A draft of this intro is in the Gen2X Gmail inbox.</p> : null}
       </div>
 
       <TextAreaField
         name="email_draft"
         label="Intro email"
         rows={8}
-        hint="Edit the note you would send. Saving does not email anyone."
+        hint="Edit the note you would send. Saving doesn't email anyone."
         errors={errors.email_draft}
         defaultValue={intro.email_draft ?? intro.final_email ?? undefined}
       />
 
       {intro.final_email ? (
         <div>
-          <p className="text-sm font-medium">Recorded when marked sent</p>
+          <p className="text-sm font-medium">{sentFromGmail ? `Sent from ${intro.sent_from ?? "Gmail"}` : "Recorded when marked sent"}</p>
           <p className="mt-1 whitespace-pre-line text-sm text-[#3d4c5c]">{intro.final_email}</p>
         </div>
       ) : null}
@@ -96,12 +114,40 @@ export function IntroEditor({ intro }: { intro: IntroWithMatch }) {
         <button type="submit" name="intent" value="save" disabled={pending} className={outlineButton}>
           {pending ? "Saving…" : "Save"}
         </button>
-        <button type="submit" name="intent" value="mark_sent" disabled={pending} className={primaryButton}>
-          {pending ? "Saving…" : "Mark as sent"}
-        </button>
+        {!sentFromGmail ? (
+          <button type="submit" name="intent" value="mark_sent" disabled={pending} className={outlineButton}>
+            Mark as sent
+          </button>
+        ) : null}
+        {!intro.sent_at ? (
+          <>
+            <button type="submit" name="intent" value="gmail_draft" disabled={pending || !connected} className={outlineButton}>
+              {intro.gmail_draft_id ? "Update Gmail draft" : "Create Gmail draft"}
+            </button>
+            <button type="submit" name="intent" value="gmail_send" disabled={pending || !connected} className={primaryButton}>
+              {pending ? "Working…" : "Send from Gmail"}
+            </button>
+          </>
+        ) : null}
       </div>
       <p className="text-sm text-[#6d7885]">
-        Mark as sent stores the draft and the date. It does not deliver the email. Sending through Resend can be connected when those keys are available.
+        {sentFromGmail ? (
+          "Sent from the Gen2X inbox; replies go there."
+        ) : intro.sent_at ? (
+          "Already recorded as sent, so it can't be sent again from here."
+        ) : connected ? (
+          <>
+            Send from Gmail emails both contacts from {gmail.email}. Create a draft to look it over in Gmail first. Mark as sent only
+            records an intro that went out some other way.
+          </>
+        ) : (
+          <>
+            <Link href="/admin/settings" className="text-[#3d6c96] hover:underline">
+              Connect the Gen2X Gmail inbox
+            </Link>{" "}
+            to draft and send intros from here. Until then, Mark as sent records an intro that went out some other way.
+          </>
+        )}
       </p>
     </form>
   );

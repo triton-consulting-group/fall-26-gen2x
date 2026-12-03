@@ -98,10 +98,10 @@ test("reads PubMed dates and summaries", () => {
 
 test("refresh replaces unedited facts only for sources that answered", () => {
   const existing = [
-    { id: "old-site", source: "website", category: "service", source_url: "https://a.com", kind: "public" as const, edited: false },
-    { id: "edited-summary", source: "website", category: "summary", source_url: "https://a.com", kind: "public" as const, edited: true },
-    { id: "old-trial", source: "clinicaltrials", category: "trial", source_url: "https://ct/1", kind: "public" as const, edited: false },
-    { id: "note", source: "manual", category: "note", source_url: null, kind: "private" as const, edited: false },
+    { id: "old-site", source: "website", category: "service", fact: "old service", source_url: "https://a.com", kind: "public" as const, edited: false },
+    { id: "edited-summary", source: "website", category: "summary", fact: "edited", source_url: "https://a.com", kind: "public" as const, edited: true },
+    { id: "old-trial", source: "clinicaltrials", category: "trial", fact: "trial", source_url: "https://ct/1", kind: "public" as const, edited: false },
+    { id: "note", source: "manual", category: "note", fact: "note", source_url: null, kind: "private" as const, edited: false },
   ];
   const results: SourceResult[] = [
     {
@@ -171,4 +171,39 @@ test("a Claude summary keeps only main areas as areas, and the rest as mentioned
   assert.equal(facts.at(-1)?.fact, "GLP (mentioned on the website)");
   const profile = dossierProfile(facts.map((f) => ({ ...f, data: f.data ?? {} })));
   assert.deepEqual([profile.areas, profile.mentionedAreas, profile.certifications], [["preclinical"], ["clinical"], ["GLP"]]);
+});
+
+test("hidden facts are kept, and a refresh doesn't add them back even when reworded", () => {
+  const stored = (id: string, source: string, category: string, fact: string, source_url: string | null, hidden = true) =>
+    ({ id, source, category, fact, source_url, kind: "public", edited: false, hidden });
+  const existing = [
+    stored("hidden-service", "website", "service", "Runs GLP rodent and non-rodent toxicology studies", "https://a.com"),
+    stored("hidden-paper", "pubmed", "publication", "Old paper", "https://pubmed/1"),
+    stored("plain", "website", "service", "Offers DMPK", "https://a.com", false),
+  ];
+  const results: SourceResult[] = [
+    {
+      source: "website",
+      ok: true,
+      facts: [
+        { source: "website", category: "service", fact: "Runs GLP toxicology studies in rodent and non-rodent species", source_url: "https://a.com" },
+        { source: "website", category: "service", fact: "Offers DMPK and bioanalysis", source_url: "https://a.com" },
+        { source: "website", category: "service", fact: "Manufactures clinical supplies under GMP", source_url: "https://a.com" },
+      ],
+    },
+    { source: "pubmed", ok: true, facts: [{ source: "pubmed", category: "publication", fact: "Old paper", source_url: "https://pubmed/1" }, { source: "pubmed", category: "publication", fact: "New paper", source_url: "https://pubmed/2" }] },
+  ];
+  const plan = planRefresh(existing, results);
+  assert.deepEqual(plan.remove, ["plain"]);
+  assert.deepEqual(plan.insert.map((f) => f.fact), ["Offers DMPK and bioanalysis", "Manufactures clinical supplies under GMP", "New paper"]);
+});
+
+test("hidden facts don't count toward areas or credentials", async () => {
+  const { dossierProfile } = await import("./areas.ts");
+  const profile = dossierProfile([
+    { source: "website", category: "summary", fact: "A CRO", data: { areas: ["clinical"] }, hidden: true },
+    { source: "website", category: "certification", fact: "GLP (mentioned on the website)", data: {}, hidden: true },
+    { source: "website", category: "service", fact: "Runs GMP manufacturing", data: {} },
+  ]);
+  assert.deepEqual([profile.areas, profile.certifications], [[], ["GMP"]]);
 });

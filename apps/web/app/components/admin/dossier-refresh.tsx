@@ -2,11 +2,24 @@
 
 import { useActionState } from "react";
 import { refreshDossierAction, type RefreshState } from "@/app/admin/dossier-actions";
-import { SOURCE_LABELS, type CompanyType } from "@/lib/dossier/types";
+import type { CompanyType } from "@/lib/dossier/types";
 import { primaryButton } from "./ui";
 
 /** Website box plus the "Refresh public data" button, with a per-source result after a run. */
-export function DossierRefresh({ type, companyId, website, suggested }: { type: CompanyType; companyId: string; website: string | null; suggested: string | null }) {
+export function DossierRefresh({
+  type,
+  companyId,
+  website,
+  suggested,
+  sourceNames,
+}: {
+  type: CompanyType;
+  companyId: string;
+  website: string | null;
+  suggested: string | null;
+  /** Enabled sources, in order, for the note under the box. */
+  sourceNames: string[];
+}) {
   const [state, action, pending] = useActionState<RefreshState, FormData>(refreshDossierAction, { status: "idle" });
 
   return (
@@ -29,7 +42,7 @@ export function DossierRefresh({ type, companyId, website, suggested }: { type: 
       </div>
       <p className="text-xs text-[#6d7885]">
         {website
-          ? "Lookups use only public sources: the company website, ClinicalTrials.gov, the FDA 510(k) database and PubMed."
+          ? `Looks up ${listNames(sourceNames)}. Change the sources in Settings.`
           : suggested
             ? `Leave blank to use ${suggested}, taken from the contact's email domain.`
             : "No website yet, and the contact uses a personal email, so add the website to look it up."}
@@ -40,11 +53,16 @@ export function DossierRefresh({ type, companyId, website, suggested }: { type: 
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-live="polite">
           {state.outcome.results.map((r) => (
             <li key={r.source} className={r.ok ? "text-[#2f6b45]" : "text-[#9a3b31]"}>
-              {SOURCE_LABELS[r.source] ?? r.source}: {r.ok ? `${r.count} ${r.count === 1 ? "fact" : "facts"}` : r.error}
+              {r.label}: {r.ok ? `${r.count} ${r.count === 1 ? "fact" : "facts"}` : r.error}
             </li>
           ))}
         </ul>
       ) : null}
     </form>
   );
+}
+
+function listNames(names: string[]) {
+  if (!names.length) return "no sources (all are turned off)";
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }

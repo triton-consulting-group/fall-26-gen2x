@@ -56,6 +56,24 @@ export async function updateDossierFactAction(formData: FormData) {
   revalidatePath(`/admin/${data.company_type}s/${data.company_id}`);
 }
 
+/** Hide a fact (the ×): it leaves the dossier and the pre-filter, and refreshes don't bring it back. */
+export async function hideDossierFactAction(formData: FormData) {
+  await setHidden(formData, true);
+}
+
+export async function restoreDossierFactAction(formData: FormData) {
+  await setHidden(formData, false);
+}
+
+async function setHidden(formData: FormData, hidden: boolean) {
+  const id = uuid.parse(formData.get("id"));
+  const db = await requireAdminDb();
+  const { data, error } = await db.from("dossier_facts").update({ hidden }).eq("id", id).select("company_type, company_id").single();
+  if (error) throw error;
+  revalidatePath(`/admin/${data.company_type}s/${data.company_id}`);
+}
+
+/** Delete a fact for good. Used for facts added by hand; fetched facts are hidden instead, or a refresh would bring them back. */
 export async function deleteDossierFactAction(formData: FormData) {
   const id = uuid.parse(formData.get("id"));
   const db = await requireAdminDb();
