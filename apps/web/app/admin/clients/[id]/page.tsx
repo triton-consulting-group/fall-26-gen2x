@@ -5,6 +5,7 @@ import { IntakeChecks } from "@/app/components/admin/intake";
 import { DossierPanel } from "@/app/components/admin/dossier";
 import { ClientNeeds, MatchReview } from "@/app/components/admin/match-review";
 import { ClientForm } from "@/app/components/admin/record-forms";
+import { RunMatching } from "@/app/components/admin/run-matching";
 import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerShortlist } from "@/app/components/admin/shortlist";
 import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
@@ -67,6 +68,7 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
       />
       <DossierPanel type="client" company={client} facts={dossier} />
       <PrivateNotes type="client" companyId={client.id} notes={notes} />
+      <RunMatching clientId={client.id} hasMatches={matches.length > 0} />
       <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
       <PartnerShortlist result={shortlist} />
 
