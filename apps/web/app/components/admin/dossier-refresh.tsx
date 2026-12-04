@@ -28,24 +28,24 @@ export function DossierRefresh({
       <input type="hidden" name="company_id" value={companyId} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-          <span className="font-medium text-[#1c2430]">Website</span>
+          <span className="font-medium text-[#14104c]">Website</span>
           <input
             name="website"
             defaultValue={website ?? ""}
             placeholder={suggested ?? "example.com"}
-            className="rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#1c2430] placeholder:text-[#9aa5b1] focus:border-[#3d6c96] focus:outline-none"
+            className="rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#14104c] placeholder:text-[#9aa5b1] focus:border-[#0b7377] focus:outline-none"
           />
         </label>
         <button type="submit" className={primaryButton} disabled={pending}>
-          {pending ? "Looking up…" : "Refresh public data"}
+          {pending ? "Looking up…" : "Refresh"}
         </button>
       </div>
       <p className="text-xs text-[#6d7885]">
         {website
-          ? `Looks up ${listNames(sourceNames)}. Change the sources in Settings.`
+          ? `Checks ${listNames(sourceNames)}.`
           : suggested
-            ? `Leave blank to use ${suggested}, taken from the contact's email domain.`
-            : "No website yet, and the contact uses a personal email, so add the website to look it up."}
+            ? `Leave blank to use ${suggested} (from their email).`
+            : "Add a website to look this company up."}
       </p>
 
       {state.status === "error" ? <p className="text-sm text-[#9a3b31]">{state.message}</p> : null}

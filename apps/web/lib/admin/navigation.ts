@@ -1,8 +1,8 @@
 export const adminNav = [
   { href: "/admin", label: "Home" },
   { href: "/admin/clients", label: "Clients" },
-  { href: "/admin/intros", label: "Intros" },
   { href: "/admin/partners", label: "Partners" },
+  { href: "/admin/intros", label: "Intros" },
   { href: "/admin/settings", label: "Settings" },
 ] as const;
 

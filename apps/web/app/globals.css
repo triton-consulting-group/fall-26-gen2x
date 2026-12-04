@@ -2,7 +2,8 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  /* Gen2X navy, from gen2x.com */
+  --foreground: #14104c;
 }
 
 @theme inline {

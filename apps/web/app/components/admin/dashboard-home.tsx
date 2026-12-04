@@ -1,168 +1,152 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { DashboardOverview } from "@/lib/admin/dashboard";
-import { Card, Empty, outlineButton, Pill, Row } from "./ui";
-import { TimeGreeting } from "./time-greeting";
+import { outlineButton, PageHeader, Pill, primaryButton, type Tone } from "./ui";
 
-export function DashboardHome({ overview }: { overview: DashboardOverview }) {
+type Item = { key: string; href: string; title: ReactNode; detail?: ReactNode; meta?: ReactNode; action?: string };
+type Section = { id: string; title: string; tone: Tone; items: Item[] };
+
+/** One to-do list, most urgent first. Empty sections are left out. */
+export function DashboardHome({ overview: o }: { overview: DashboardOverview }) {
+  const sections: Section[] = [
+    {
+      id: "review",
+      title: "Matches to review",
+      tone: "warning",
+      items: o.matchesAwaitingApproval.map((m) => ({
+        key: m.id,
+        href: `/admin/clients/${m.clientId}`,
+        title: (
+          <>
+            {m.clientName} <span className="font-normal text-[#7b8794]">→</span> {m.partnerName}
+          </>
+        ),
+        meta: m.fitScore !== null ? <Score value={m.fitScore} /> : null,
+        action: "Review",
+      })),
+    },
+    {
+      id: "applications",
+      title: "Partner applications",
+      tone: "info",
+      items: o.partnerApplications.map((a) => ({
+        key: a.id,
+        href: `/admin/partners/${a.id}`,
+        title: a.companyName,
+        detail: a.summary,
+        meta: <Pill tone="neutral">{a.status}</Pill>,
+        action: "Review",
+      })),
+    },
+    {
+      id: "follow-ups",
+      title: "Intros with no outcome",
+      tone: "warning",
+      items: o.overdueFollowUps.map((f) => ({
+        key: f.id,
+        href: "/admin/intros",
+        title: `${f.clientName} ↔ ${f.partnerName}`,
+        detail: f.stageNote,
+        meta: <Pill tone="warning">{f.ageLabel}</Pill>,
+        action: "Update",
+      })),
+    },
+    {
+      id: "no-reply",
+      title: "Waiting on client details",
+      tone: "neutral",
+      items: o.detailRequests.map((r) => ({ key: r.id, href: `/admin/clients/${r.id}`, title: r.companyName, detail: r.sentLabel, action: "Open" })),
+    },
+    {
+      id: "unmatched",
+      title: "Clients without a match",
+      tone: "neutral",
+      items: o.openGaps.map((g) => ({ key: g.id, href: `/admin/clients/${g.id}`, title: g.clientName, detail: g.detail, action: "Match" })),
+    },
+    {
+      id: "new",
+      title: "New this week",
+      tone: "info",
+      items: o.newLeads.map((l) => ({
+        key: l.id,
+        href: `/admin/clients/${l.id}`,
+        title: l.companyName,
+        detail: `${l.contactName} · ${l.industry}`,
+        meta: <span className="text-xs text-[#7b8794]">{l.receivedLabel}</span>,
+        action: "Open",
+      })),
+    },
+    {
+      id: "duplicates",
+      title: "Possible duplicates",
+      tone: "neutral",
+      items: o.possibleDuplicates.map((d) => ({ key: d.id, href: d.href, title: d.companyName, detail: d.detail, action: "Check" })),
+    },
+  ];
+  const open = sections.filter((s) => s.items.length);
+  const total = open.reduce((n, s) => n + s.items.length, 0);
+
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <TimeGreeting />
-          <p className="mt-1 text-sm text-[#6d7885]">What needs attention today</p>
-        </div>
-        <Link href="/admin/clients/new" className={outlineButton}>
-          Add client
-        </Link>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="To do"
+        subtitle={total ? `${total} ${total === 1 ? "item needs" : "items need"} attention` : "Nothing waiting on you"}
+        action={
+          <Link href="/admin/clients/new" className={primaryButton}>
+            Add client
+          </Link>
+        }
+      />
 
-      <section aria-label="Pipeline summary" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {overview.kpis.map((kpi) => (
-          <article key={kpi.id} className="rounded-xl border border-[#e7eef2] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-sm text-[#6d7885]">{kpi.label}</p>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-[#1c2430]">{kpi.value}</p>
-          </article>
-        ))}
-      </section>
+      {open.length ? (
+        <nav aria-label="Jump to" className="flex flex-wrap gap-2">
+          {open.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="inline-flex items-center gap-2 rounded-full border border-[#dfe6ec] bg-white px-3 py-1 text-sm text-[#14104c] hover:border-[#b9c4ce]">
+              {s.title}
+              <span className="font-semibold">{s.items.length}</span>
+            </a>
+          ))}
+        </nav>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Matches awaiting approval">
-          {overview.matchesAwaitingApproval.length === 0 ? (
-            <Empty>No matches are waiting for review.</Empty>
-          ) : (
-            overview.matchesAwaitingApproval.map((match) => (
-              <Row key={match.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{match.clientName}</p>
-                  <p className="text-sm text-[#6d7885]">
-                    → {match.partnerName}
-                    {match.fitScore !== null ? ` · confidence ${match.fitScore}` : ""}
-                  </p>
-                </div>
-                <Link href={`/admin/clients/${match.clientId}`} className={outlineButton} aria-label={`Review match for ${match.clientName}`}>
-                  Review
-                </Link>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="Overdue follow-ups">
-          {overview.overdueFollowUps.length === 0 ? (
-            <Empty>No follow-ups are overdue.</Empty>
-          ) : (
-            overview.overdueFollowUps.map((item) => (
-              <Row key={item.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">
-                    <Link href="/admin/intros" className="hover:underline">
-                      {item.clientName} ↔ {item.partnerName}
-                    </Link>
-                  </p>
-                  <p className="text-sm text-[#6d7885]">{item.stageNote}</p>
-                </div>
-                <Pill tone="warning">{item.ageLabel}</Pill>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="New leads this week">
-          {overview.newLeads.length === 0 ? (
-            <Empty>No new leads.</Empty>
-          ) : (
-            overview.newLeads.map((lead) => (
-              <Row key={lead.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">
-                    <Link href={`/admin/clients/${lead.id}`} className="hover:underline">
-                      {lead.companyName}
-                    </Link>
-                  </p>
-                  <p className="text-sm text-[#6d7885]">
-                    {lead.contactName} · {lead.industry}
-                  </p>
-                </div>
-                <Pill tone="neutral">{lead.receivedLabel}</Pill>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="Details requested, no reply in 7 days">
-          {overview.detailRequests.length === 0 ? (
-            <Empty>No detail requests are waiting on a reply.</Empty>
-          ) : (
-            overview.detailRequests.map((request) => (
-              <Row key={request.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{request.companyName}</p>
-                  <p className="text-sm text-[#6d7885]">{request.sentLabel}</p>
-                </div>
-                <Link href={`/admin/clients/${request.id}`} className={outlineButton} aria-label={`Open ${request.companyName}`}>
-                  Open
-                </Link>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="Clients with no match yet">
-          {overview.openGaps.length === 0 ? (
-            <Empty>Every client with project details has at least one match.</Empty>
-          ) : (
-            overview.openGaps.map((gap) => (
-              <Row key={gap.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{gap.clientName}</p>
-                  <p className="text-sm text-[#6d7885]">{gap.detail}</p>
-                </div>
-                <Link href={`/admin/clients/${gap.id}`} className={outlineButton} aria-label={`Open ${gap.clientName}`}>
-                  Open
-                </Link>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="Partner applications">
-          {overview.partnerApplications.length === 0 ? (
-            <Empty>No partner applications are waiting.</Empty>
-          ) : (
-            overview.partnerApplications.map((application) => (
-              <Row key={application.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">
-                    <Link href={`/admin/partners/${application.id}`} className="hover:underline">
-                      {application.companyName}
-                    </Link>
-                  </p>
-                  <p className="text-sm text-[#6d7885]">{application.summary}</p>
-                </div>
-                <Pill tone="info">{application.status}</Pill>
-              </Row>
-            ))
-          )}
-        </Card>
-
-        <Card title="Possible duplicates">
-          {overview.possibleDuplicates.length === 0 ? (
-            <Empty>No submissions look like an existing client or partner.</Empty>
-          ) : (
-            overview.possibleDuplicates.map((dup) => (
-              <Row key={dup.id}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1c2430]">{dup.companyName}</p>
-                  <p className="text-sm text-[#6d7885]">{dup.detail}</p>
-                </div>
-                <Link href={dup.href} className={outlineButton} aria-label={`Open ${dup.companyName}`}>
-                  Open
-                </Link>
-              </Row>
-            ))
-          )}
-        </Card>
-      </div>
+      {open.length === 0 ? (
+        <section className="rounded-xl border border-[#e7eef2] bg-white px-6 py-10 text-center">
+          <p className="font-medium text-[#14104c]">You&apos;re all caught up.</p>
+          <p className="mt-1 text-sm text-[#6d7885]">New form submissions and matches will show up here.</p>
+        </section>
+      ) : (
+        open.map((s) => (
+          <section key={s.id} id={s.id} className="scroll-mt-6 overflow-hidden rounded-xl border border-[#e7eef2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <h2 className="flex items-center gap-2 border-b border-[#eef2f5] bg-[#fafbfc] px-5 py-2.5 text-sm font-semibold text-[#14104c]">
+              {s.title}
+              <Pill tone={s.tone}>{s.items.length}</Pill>
+            </h2>
+            <ul className="divide-y divide-[#eef2f5]">
+              {s.items.map((item) => (
+                <li key={item.key}>
+                  <Link href={item.href} className="group flex items-center gap-4 px-5 py-3 hover:bg-[#f9fbfc]">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-[#14104c]">{item.title}</p>
+                      {item.detail ? <p className="truncate text-sm text-[#6d7885]">{item.detail}</p> : null}
+                    </div>
+                    {item.meta}
+                    {item.action ? <span className={`${outlineButton} group-hover:bg-[#f2f5f8]`}>{item.action}</span> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
     </div>
+  );
+}
+
+function Score({ value }: { value: number }) {
+  return (
+    <span className="text-sm tabular-nums text-[#3d4c5c]">
+      <span className="font-semibold text-[#14104c]">{value}</span>
+      <span className="text-[#9aa5b1]">/100</span>
+    </span>
   );
 }

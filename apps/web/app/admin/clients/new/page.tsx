@@ -11,7 +11,7 @@ export default function NewClientPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <BackLink href="/admin/clients">Clients</BackLink>
-      <PageHeader title="Add client" subtitle="For leads that came in by email, phone or an event rather than the website form." />
+      <PageHeader title="Add client" subtitle="For leads from email, calls or events." />
       <Panel>
         <ClientForm action={createClientAction} />
       </Panel>

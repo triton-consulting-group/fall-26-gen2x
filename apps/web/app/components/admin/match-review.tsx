@@ -7,51 +7,52 @@ import { AVAILABILITY_OPTIONS, EXPERTISE_OPTIONS, GEOGRAPHIC_FOCUS_OPTIONS } fro
 import type { ClientCategories } from "@/lib/intake/categorize";
 import { criterionRows, evidenceCounts, formatCriterionScore } from "@/lib/matching/match-display";
 import { StatusButton } from "./status-button";
-import { matchStatusTone, Panel, Pill } from "./ui";
+import { matchStatusTone, Panel, Pill, Stat } from "./ui";
 
-export function ClientNeeds({
+/** The brief at the top of a client page: what they need, budget, timeline and scope. */
+export function ClientSummary({
   categories,
   projectScope,
+  technicalRequirements,
   budgetRange,
   timeline,
 }: {
   categories: ClientCategories;
   projectScope: string | null;
+  technicalRequirements: string | null;
   budgetRange: string | null;
   timeline: string | null;
 }) {
   return (
-    <Panel title={categories.needs.length ? `Needs (${categories.needs.length})` : "Needs"}>
-      {categories.needs.length === 0 ? (
-        <p className="px-5 pt-2 text-sm text-[#6d7885]">
-          Project details did not match a known capability. Budget, timeline, and scope are still listed below.
-        </p>
-      ) : (
-        <ul className="mt-2 divide-y divide-[#eef2f5]">
-          {categories.needs.map((area) => (
-            <li key={area} className="px-5 py-3">
-              <Pill tone="info">{labelFor(EXPERTISE_OPTIONS, area)}</Pill>
-              <p className="mt-1.5 text-sm text-[#6d7885]">
-                Read from the project description
-                {categories.evidence[area]?.length ? `: ${categories.evidence[area].join(", ")}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-      <dl className="grid gap-4 border-t border-[#eef2f5] px-5 py-4 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-[#6d7885]">Budget</dt>
-          <dd className="mt-0.5 text-[#1c2430]">{labelFor(BUDGET_OPTIONS, budgetRange)}</dd>
-        </div>
-        <div>
-          <dt className="text-[#6d7885]">Timeline</dt>
-          <dd className="mt-0.5 text-[#1c2430]">{labelFor(TIMELINE_OPTIONS, timeline)}</dd>
-        </div>
+    <Panel className="px-5 py-4">
+      <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Stat label="Needs">
+          {categories.needs.length ? (
+            <span className="flex flex-wrap gap-1.5">
+              {categories.needs.map((area) => (
+                <span key={area} title={categories.evidence[area]?.length ? `From the brief: ${categories.evidence[area].join(", ")}` : undefined}>
+                  <Pill tone="info">{labelFor(EXPERTISE_OPTIONS, area)}</Pill>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="text-[#6d7885]">Not clear from the brief</span>
+          )}
+        </Stat>
+        <Stat label="Budget">{labelFor(BUDGET_OPTIONS, budgetRange)}</Stat>
+        <Stat label="Timeline">{labelFor(TIMELINE_OPTIONS, timeline)}</Stat>
         <div className="sm:col-span-3">
-          <dt className="text-[#6d7885]">Project scope</dt>
-          <dd className="mt-0.5 whitespace-pre-line text-[#1c2430]">{projectScope || "—"}</dd>
+          <Stat label="Project">
+            <span className="block max-w-prose whitespace-pre-line">{projectScope || "—"}</span>
+          </Stat>
         </div>
+        {technicalRequirements ? (
+          <div className="sm:col-span-3">
+            <Stat label="Requirements">
+              <span className="block max-w-prose whitespace-pre-line">{technicalRequirements}</span>
+            </Stat>
+          </div>
+        ) : null}
       </dl>
     </Panel>
   );
@@ -59,13 +60,11 @@ export function ClientNeeds({
 
 export function MatchReview({ matches, introducedMatchIds }: { matches: MatchWithPartner[]; introducedMatchIds: Set<string> }) {
   return (
-    <Panel title={`Matches (${matches.length})`}>
+    <Panel title="Matches" count={matches.length}>
       {matches.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-[#6d7885]">
-          No matches yet. Click Run matching above to score the shortlisted partners.
-        </p>
+        <p className="px-5 py-4 text-sm text-[#6d7885]">No matches yet.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-[#eef2f5]">
+        <ul className="mt-3 divide-y divide-[#eef2f5] border-t border-[#eef2f5]">
           {matches.map((match) => (
             <MatchCard key={match.id} match={match} introduced={introducedMatchIds.has(match.id)} />
           ))}
@@ -83,7 +82,7 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
     <li className="flex flex-col gap-4 px-5 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1c2430]">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#14104c]">
             {partner ? (
               <Link href={`/admin/partners/${partner.id}`} className="hover:underline">
                 {partner.company_name}
@@ -102,7 +101,7 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
               ))}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-[#6d7885]">No expertise stored for this partner.</p>
+            null
           )}
           <p className="mt-1 text-sm text-[#6d7885]">
             {labelFor(AVAILABILITY_OPTIONS, partner?.availability)}
@@ -112,26 +111,24 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
           {partner?.capabilities ? <p className="mt-2 line-clamp-3 max-w-prose text-sm text-[#3d4c5c]">{partner.capabilities}</p> : null}
         </div>
         <div className="shrink-0 sm:text-right">
-          <p className="text-xs text-[#6d7885]">Fit score</p>
+          <p className="text-xs text-[#6d7885]">Fit</p>
           {match.fit_score !== null ? (
-            <p className="text-2xl font-semibold tracking-tight text-[#1c2430]">
+            <p className="text-2xl font-semibold tracking-tight text-[#14104c]">
               {match.fit_score}
               <span className="text-sm font-normal text-[#6d7885]">/100</span>
             </p>
           ) : (
-            <p className="mt-1 max-w-xs text-sm text-[#6d7885]">Not scored</p>
+            <p className="mt-1 text-sm text-[#6d7885]">—</p>
           )}
         </div>
       </div>
 
-      <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Summary</p>
-        {match.match_rationale ? (
-          <p className="mt-1 max-w-prose whitespace-pre-line text-sm text-[#1c2430]">{match.match_rationale}</p>
-        ) : (
-          <p className="mt-1 max-w-prose text-sm text-[#6d7885]">No summary saved for this match.</p>
-        )}
-      </div>
+      {match.match_rationale ? (
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Why this partner</p>
+          <p className="mt-1 max-w-prose whitespace-pre-line text-sm text-[#14104c]">{match.match_rationale}</p>
+        </div>
+      ) : null}
 
       <ScoreBreakdown match={match} />
 
@@ -146,7 +143,7 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
           <StatusButton action={createIntroductionAction} id={match.id} idField="match_id" label="Start intro" />
         ) : null}
         {introduced ? (
-          <Link href="/admin/intros" className="self-center text-sm text-[#3d6c96] hover:underline">
+          <Link href="/admin/intros" className="self-center text-sm text-[#0b7377] hover:underline">
             Intro started →
           </Link>
         ) : null}
@@ -170,8 +167,8 @@ function ScoreBreakdown({ match }: { match: MatchWithPartner }) {
         <ul className="mt-1.5 divide-y divide-[#eef2f5] rounded-lg border border-[#eef2f5]">
           {rows.map((r) => (
             <li key={r.key} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[8rem_4.5rem_1fr] sm:gap-3">
-              <span className="font-medium text-[#1c2430]">{r.label}</span>
-              <span className={r.score === null ? "text-[#8a6d1f]" : "font-semibold text-[#1c2430]"}>{formatCriterionScore(r.score)}</span>
+              <span className="font-medium text-[#14104c]">{r.label}</span>
+              <span className={r.score === null ? "text-[#8a6d1f]" : "font-semibold text-[#14104c]"}>{formatCriterionScore(r.score)}</span>
               <span className="text-[#3d4c5c]">
                 {r.reason}
                 {r.sources ? <span className="text-[#7b8794]"> ({r.sources} {r.sources === 1 ? "source" : "sources"})</span> : null}
@@ -180,8 +177,8 @@ function ScoreBreakdown({ match }: { match: MatchWithPartner }) {
           ))}
         </ul>
         <p className="mt-1 text-xs text-[#7b8794]">
-          Based on {counts.public} public {counts.public === 1 ? "fact" : "facts"}
-          {counts.private ? ` and ${counts.private} private ${counts.private === 1 ? "note" : "notes"}` : ""} from the dossiers.
+          From {counts.public} public {counts.public === 1 ? "fact" : "facts"}
+          {counts.private ? ` and ${counts.private} private ${counts.private === 1 ? "note" : "notes"}` : ""}.
         </p>
       </div>
 
@@ -190,7 +187,7 @@ function ScoreBreakdown({ match }: { match: MatchWithPartner }) {
           {risks.length ? (
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Risks</p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-[#1c2430]">
+              <ul className="mt-1 list-disc pl-5 text-sm text-[#14104c]">
                 {risks.map((r) => (
                   <li key={r.risk}>{r.risk}</li>
                 ))}
@@ -200,7 +197,7 @@ function ScoreBreakdown({ match }: { match: MatchWithPartner }) {
           {questions.length ? (
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Ask the client</p>
-              <ul className="mt-1 list-disc pl-5 text-sm text-[#1c2430]">
+              <ul className="mt-1 list-disc pl-5 text-sm text-[#14104c]">
                 {questions.map((q) => (
                   <li key={q}>{q}</li>
                 ))}

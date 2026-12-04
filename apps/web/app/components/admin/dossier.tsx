@@ -31,7 +31,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#1c2430] focus:border-[#3d6c96] focus:outline-none";
+  "w-full rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#14104c] focus:border-[#0b7377] focus:outline-none";
 
 /**
  * The public half of a company dossier: facts from public sources, each linked to where it came from.
@@ -61,15 +61,16 @@ export function DossierPanel({
   ).filter(([, list]) => list.length);
 
   return (
-    <Panel title={`Public dossier (${publicFacts.length})`}>
-      <p className="px-5 pt-1 text-sm text-[#6d7885]">
-        Facts from public sources, each linked to where it came from. Removing a fact keeps it out of matching, and refreshes
-        won&apos;t add it back.
-      </p>
-      <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-sm text-[#6d7885]">
-        {lastFetched ? <span>Last refreshed {formatDate(lastFetched)}</span> : <span>Not looked up yet</span>}
-        {stale ? <Pill tone="warning">Due for a refresh</Pill> : null}
-      </div>
+    <Panel
+      title="Public dossier"
+      count={publicFacts.length}
+      action={
+        <span className="flex items-center gap-2 text-xs text-[#6d7885]">
+          {lastFetched ? `Updated ${formatDate(lastFetched)}` : "Not looked up yet"}
+          {stale ? <Pill tone="warning">Out of date</Pill> : null}
+        </span>
+      }
+    >
       <DossierRefresh
         type={type}
         companyId={company.id}
@@ -79,7 +80,7 @@ export function DossierPanel({
       />
 
       {groups.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-[#6d7885]">No public facts yet. Refresh to look this company up.</p>
+        <p className="px-5 py-4 text-sm text-[#6d7885]">No facts yet.</p>
       ) : (
         <div className="mt-3 flex flex-col">
           {groups.map(([source, list]) => (
@@ -99,10 +100,9 @@ export function DossierPanel({
 
       {hiddenFacts.length ? (
         <details className="border-t border-[#eef2f5] px-5 py-3 text-sm">
-          <summary className="cursor-pointer text-[#3d6c96]">
-            {hiddenFacts.length} removed {hiddenFacts.length === 1 ? "fact" : "facts"}
+          <summary className="cursor-pointer text-[#0b7377]">
+            {hiddenFacts.length} removed (not used in matching)
           </summary>
-          <p className="mt-2 text-xs text-[#6d7885]">Removed facts aren&apos;t used for matching. Restore one to use it again.</p>
           <ul className="mt-2 flex flex-col gap-2">
             {hiddenFacts.map((f) => (
               <li key={f.id} className="flex items-baseline justify-between gap-3">
@@ -111,7 +111,7 @@ export function DossierPanel({
                 </span>
                 <form action={restoreDossierFactAction}>
                   <input type="hidden" name="id" value={f.id} />
-                  <button type="submit" className="shrink-0 text-xs text-[#3d6c96] hover:underline">
+                  <button type="submit" className="shrink-0 text-xs text-[#0b7377] hover:underline">
                     Restore
                   </button>
                 </form>
@@ -122,7 +122,7 @@ export function DossierPanel({
       ) : null}
 
       <details className="border-t border-[#eef2f5] px-5 py-3 text-sm">
-        <summary className="cursor-pointer text-[#3d6c96]">Add a fact by hand</summary>
+        <summary className="cursor-pointer text-[#0b7377]">Add a fact by hand</summary>
         <form action={addDossierFactAction} className="mt-3 flex flex-col gap-2">
           <input type="hidden" name="company_type" value={type} />
           <input type="hidden" name="company_id" value={company.id} />
@@ -141,39 +141,41 @@ export function DossierPanel({
 
 function FactRow({ fact: f }: { fact: DossierFact }) {
   return (
-    <li className="text-sm">
+    <li className="group/fact text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <Pill tone={f.category === "summary" ? "info" : "neutral"}>{CATEGORY_LABELS[f.category] ?? f.category}</Pill>
-        <span className="min-w-0 flex-1 text-[#1c2430]">{f.fact}</span>
+        <span className="min-w-0 flex-1 text-[#14104c]">{f.fact}</span>
       </div>
       {f.category === "summary" && Array.isArray(f.data?.area_evidence) ? <AreaList areas={f.data.area_evidence as AreaEvidence[]} /> : null}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6d7885]">
         {f.source_url ? (
-          <a href={f.source_url} target="_blank" rel="noreferrer noopener" className="max-w-[22rem] truncate text-[#3d6c96] hover:underline">
+          <a href={f.source_url} target="_blank" rel="noreferrer noopener" className="max-w-[22rem] truncate text-[#0b7377] hover:underline">
             {f.source_url.replace(/^https?:\/\/(www\.)?/, "")}
           </a>
         ) : null}
         {f.source_date ? <span>{formatDate(`${f.source_date}T12:00:00Z`)}</span> : null}
         {f.edited && f.source !== "manual" ? <span>Edited by an admin</span> : null}
-        <details className="group">
-          <summary className="cursor-pointer list-none text-[#3d6c96] hover:underline">Edit</summary>
-          <form action={updateDossierFactAction} className="mt-2 flex w-full min-w-[16rem] flex-col gap-2 sm:min-w-[28rem]">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 transition-opacity focus-within:opacity-100 group-hover/fact:opacity-100 has-[details[open]]:opacity-100 sm:opacity-0">
+          <details className="group">
+            <summary className="cursor-pointer list-none text-[#0b7377] hover:underline">Edit</summary>
+            <form action={updateDossierFactAction} className="mt-2 flex w-full min-w-[16rem] flex-col gap-2 sm:min-w-[28rem]">
+              <input type="hidden" name="id" value={f.id} />
+              <textarea name="fact" defaultValue={f.fact} required rows={3} maxLength={2000} className={inputClass} />
+              <div>
+                <button type="submit" className={outlineButton}>
+                  Save
+                </button>
+              </div>
+            </form>
+          </details>
+          {/* Like "Remove" on a private note. Hand-added facts are deleted; fetched ones are hidden so a refresh can't bring them back. */}
+          <form action={f.source === "manual" ? deleteDossierFactAction : hideDossierFactAction}>
             <input type="hidden" name="id" value={f.id} />
-            <textarea name="fact" defaultValue={f.fact} required rows={3} maxLength={2000} className={inputClass} />
-            <div>
-              <button type="submit" className={outlineButton}>
-                Save
-              </button>
-            </div>
+            <button type="submit" className="text-[#9a3b31] hover:underline">
+              Remove
+            </button>
           </form>
-        </details>
-        {/* Like "Remove" on a private note. Hand-added facts are deleted; fetched ones are hidden so a refresh can't bring them back. */}
-        <form action={f.source === "manual" ? deleteDossierFactAction : hideDossierFactAction}>
-          <input type="hidden" name="id" value={f.id} />
-          <button type="submit" className="text-[#9a3b31] hover:underline">
-            Remove
-          </button>
-        </form>
+        </span>
       </div>
     </li>
   );
