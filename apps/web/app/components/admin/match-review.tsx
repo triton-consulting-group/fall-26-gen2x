@@ -5,6 +5,7 @@ import { labelFor, MATCH_STATUSES } from "@/lib/admin/schema";
 import { BUDGET_OPTIONS, TIMELINE_OPTIONS } from "@/lib/forms/client-intake";
 import { AVAILABILITY_OPTIONS, EXPERTISE_OPTIONS, GEOGRAPHIC_FOCUS_OPTIONS } from "@/lib/forms/partner-application";
 import type { ClientCategories } from "@/lib/intake/categorize";
+import { criterionRows, evidenceCounts, formatCriterionScore } from "@/lib/matching/match-display";
 import { StatusButton } from "./status-button";
 import { matchStatusTone, Panel, Pill } from "./ui";
 
@@ -61,8 +62,7 @@ export function MatchReview({ matches, introducedMatchIds }: { matches: MatchWit
     <Panel title={`Matches (${matches.length})`}>
       {matches.length === 0 ? (
         <p className="px-5 py-4 text-sm text-[#6d7885]">
-          No ranked matches yet. Fit score and reasoning appear here after the matching engine stores a match. The
-          shortlist below is the pre-score pool, not an AI result.
+          No matches yet. Click Run matching above to score the shortlisted partners.
         </p>
       ) : (
         <ul className="mt-2 divide-y divide-[#eef2f5]">
@@ -114,23 +114,26 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
         <div className="shrink-0 sm:text-right">
           <p className="text-xs text-[#6d7885]">Fit score</p>
           {match.fit_score !== null ? (
-            <p className="text-2xl font-semibold tracking-tight text-[#1c2430]">{match.fit_score}</p>
+            <p className="text-2xl font-semibold tracking-tight text-[#1c2430]">
+              {match.fit_score}
+              <span className="text-sm font-normal text-[#6d7885]">/100</span>
+            </p>
           ) : (
-            <p className="mt-1 max-w-xs text-sm text-[#6d7885]">Not stored yet.</p>
+            <p className="mt-1 max-w-xs text-sm text-[#6d7885]">Not scored</p>
           )}
         </div>
       </div>
 
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Reasoning</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Summary</p>
         {match.match_rationale ? (
           <p className="mt-1 max-w-prose whitespace-pre-line text-sm text-[#1c2430]">{match.match_rationale}</p>
         ) : (
-          <p className="mt-1 max-w-prose text-sm text-[#6d7885]">
-            Reasoning has not been stored for this match. It appears after a scoring run, and this screen does not invent it.
-          </p>
+          <p className="mt-1 max-w-prose text-sm text-[#6d7885]">No summary saved for this match.</p>
         )}
       </div>
+
+      <ScoreBreakdown match={match} />
 
       <div className="flex flex-wrap justify-end gap-2">
         {match.status !== "rejected" ? (
@@ -149,5 +152,63 @@ function MatchCard({ match, introduced }: { match: MatchWithPartner; introduced:
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** Per-criterion scores with reasons, then risks and questions for the client. Hidden for unscored matches. */
+function ScoreBreakdown({ match }: { match: MatchWithPartner }) {
+  const rows = criterionRows(match);
+  if (!rows.length) return null;
+  const counts = evidenceCounts(match);
+  const risks = match.risks ?? [];
+  const questions = match.questions ?? [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Scores</p>
+        <ul className="mt-1.5 divide-y divide-[#eef2f5] rounded-lg border border-[#eef2f5]">
+          {rows.map((r) => (
+            <li key={r.key} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[8rem_4.5rem_1fr] sm:gap-3">
+              <span className="font-medium text-[#1c2430]">{r.label}</span>
+              <span className={r.score === null ? "text-[#8a6d1f]" : "font-semibold text-[#1c2430]"}>{formatCriterionScore(r.score)}</span>
+              <span className="text-[#3d4c5c]">
+                {r.reason}
+                {r.sources ? <span className="text-[#7b8794]"> ({r.sources} {r.sources === 1 ? "source" : "sources"})</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-[#7b8794]">
+          Based on {counts.public} public {counts.public === 1 ? "fact" : "facts"}
+          {counts.private ? ` and ${counts.private} private ${counts.private === 1 ? "note" : "notes"}` : ""} from the dossiers.
+        </p>
+      </div>
+
+      {risks.length || questions.length ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {risks.length ? (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Risks</p>
+              <ul className="mt-1 list-disc pl-5 text-sm text-[#1c2430]">
+                {risks.map((r) => (
+                  <li key={r.risk}>{r.risk}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {questions.length ? (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-[#7b8794]">Ask the client</p>
+              <ul className="mt-1 list-disc pl-5 text-sm text-[#1c2430]">
+                {questions.map((q) => (
+                  <li key={q}>{q}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }

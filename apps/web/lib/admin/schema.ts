@@ -87,6 +87,13 @@ export type MatchRow = {
   run_id: string;
   fit_score: number | null;
   match_rationale: string | null;
+  // The four fields below are null on matches created before fit scoring existed.
+  /** Per-criterion 0-10 scores and reasons from the fit-score prompt. See lib/matching/run-match.ts. */
+  criterion_scores: Record<string, { score: number | null; reason: string }> | null;
+  /** Links to dossier_facts rows ({ criterion, ref, fact_id, kind }). */
+  evidence: { criterion: string; ref: string; fact_id: string; kind: "public" | "private" }[] | null;
+  risks: { risk: string; evidence: string[] }[] | null;
+  questions: string[] | null;
   status: MatchStatus;
   created_at: string;
 };
