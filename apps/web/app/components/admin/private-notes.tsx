@@ -9,16 +9,14 @@ import { formatDate, outlineButton, Panel, primaryButton } from "./ui";
 const initial: AdminFormState = { status: "idle" };
 
 const inputClass =
-  "w-full rounded-lg border border-[#d7dee6] px-3 py-2 text-sm text-[#1c2430] focus:border-[#3d6c96] focus:outline-none";
+  "w-full rounded-lg border border-[#d7dee6] px-3 py-2 text-sm text-[#14104c] focus:border-[#0b7377] focus:outline-none";
 
 export function PrivateNotes({ type, companyId, notes }: { type: CompanyType; companyId: string; notes: PrivateNote[] }) {
   return (
-    <Panel title={`Private notes (${notes.length})`}>
-      <p className="px-5 pt-1 text-sm text-[#6d7885]">
-        Notes for this company only. They stay out of the public dossier and are not used when scoring matches yet.
-      </p>
+    <Panel title="Private notes" count={notes.length}>
+      <p className="px-5 pt-0.5 text-sm text-[#6d7885]">Admin only. Used when scoring matches.</p>
       {notes.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-[#6d7885]">No private notes yet.</p>
+        <p className="px-5 py-4 text-sm text-[#6d7885]">No notes yet.</p>
       ) : (
         <ul className="mt-3 divide-y divide-[#eef2f5]">
           {notes.map((note) => (
@@ -32,7 +30,7 @@ export function PrivateNotes({ type, companyId, notes }: { type: CompanyType; co
           action={addPrivateNoteAction}
           submitLabel="Add note"
           hidden={{ company_type: type, company_id: companyId }}
-          placeholder="Add a private note for this company"
+          placeholder="Write a note…"
         />
       </div>
     </Panel>
@@ -42,11 +40,11 @@ export function PrivateNotes({ type, companyId, notes }: { type: CompanyType; co
 function NoteRow({ type, companyId, note }: { type: CompanyType; companyId: string; note: PrivateNote }) {
   return (
     <li className="px-5 py-3 text-sm">
-      <p className="whitespace-pre-line text-[#1c2430]">{note.fact}</p>
+      <p className="whitespace-pre-line text-[#14104c]">{note.fact}</p>
       <p className="mt-1 text-xs text-[#6d7885]">{formatDate(note.created_at)}</p>
       <div className="mt-2 flex flex-wrap items-start gap-4">
         <details className="min-w-0 flex-1">
-          <summary className="cursor-pointer text-xs text-[#3d6c96] hover:underline">Edit</summary>
+          <summary className="cursor-pointer text-xs text-[#0b7377] hover:underline">Edit</summary>
           <NoteForm
             action={updatePrivateNoteAction}
             submitLabel="Save note"

@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 import { updateClientAction } from "@/app/admin/actions";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { DossierPanel } from "@/app/components/admin/dossier";
-import { ClientNeeds, MatchReview } from "@/app/components/admin/match-review";
+import { ClientSummary, MatchReview } from "@/app/components/admin/match-review";
 import { ClientForm } from "@/app/components/admin/record-forms";
 import { RunMatching } from "@/app/components/admin/run-matching";
 import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerShortlist } from "@/app/components/admin/shortlist";
-import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill } from "@/app/components/admin/ui";
+import { BackLink, clientStatusTone, formatDate, PageHeader, Panel, Pill, Tabs } from "@/app/components/admin/ui";
 import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getClient, listPartners } from "@/lib/admin/queries";
 import { CLIENT_STATUSES, labelFor } from "@/lib/admin/schema";
@@ -24,9 +24,13 @@ export const metadata: Metadata = {
   title: "Client | Match.Bio",
 };
 
-export default async function ClientDetailPage({ params }: PageProps<"/admin/clients/[id]">) {
-  const { id } = await params;
+const TABS = ["matching", "research", "details"] as const;
+type Tab = (typeof TABS)[number];
+
+export default async function ClientDetailPage({ params, searchParams }: PageProps<"/admin/clients/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const tab: Tab = TABS.includes(query.tab as Tab) ? (query.tab as Tab) : "matching";
   const [{ client, matches, introducedMatchIds, duplicates }, partners, notes, allFacts, partnerDossiers, sources] = await Promise.all([
     getClient(id),
     listPartners(),
@@ -49,37 +53,63 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
     }),
     { excludePartnerIds: matches.map((m) => m.partner_id) },
   );
+  const href = (t: Tab) => (t === "matching" ? `/admin/clients/${id}` : `/admin/clients/${id}?tab=${t}`);
+  const toReview = matches.filter((m) => m.status === "suggested").length;
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <BackLink href="/admin/clients">Clients</BackLink>
       <PageHeader
         title={client.company_name}
+        badge={<Pill tone={clientStatusTone[client.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, client.status)}</Pill>}
         subtitle={
           <>
-            {labelFor(INDUSTRY_OPTIONS, client.industry)} · {client.contact_name} · {client.email} · received{" "}
-            {formatDate(client.created_at)}
+            {labelFor(INDUSTRY_OPTIONS, client.industry)} · {client.contact_name} ·{" "}
+            <a href={`mailto:${client.email}`} className="hover:underline">
+              {client.email}
+            </a>{" "}
+            · received {formatDate(client.created_at)}
           </>
         }
-        action={<Pill tone={clientStatusTone[client.status] ?? "neutral"}>{labelFor(CLIENT_STATUSES, client.status)}</Pill>}
       />
-
-      <IntakeChecks kind="client" duplicates={duplicates} email={client.email} categories={categories} />
-      <DossierPanel type="client" company={client} facts={dossier} sources={sources} />
-      <PrivateNotes type="client" companyId={client.id} notes={notes} />
-      <ClientNeeds
+      <IntakeChecks kind="client" duplicates={duplicates} email={client.email} />
+      <ClientSummary
         categories={categories}
         projectScope={client.project_scope}
+        technicalRequirements={client.technical_requirements}
         budgetRange={client.budget_range}
         timeline={client.timeline}
       />
-      <RunMatching clientId={client.id} hasMatches={matches.length > 0} />
-      <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
-      <PartnerShortlist result={shortlist} />
 
-      <Panel title="Client details">
-        <ClientForm action={updateClientAction.bind(null, client.id)} client={client} />
-      </Panel>
+      <Tabs
+        active={tab}
+        tabs={[
+          { key: "matching", label: toReview ? `Matches (${toReview} to review)` : "Matches", href: href("matching"), count: toReview ? undefined : matches.length },
+          { key: "research", label: "Research", href: href("research"), count: publicDossier.filter((f) => !f.hidden).length + notes.length },
+          { key: "details", label: "Edit details", href: href("details") },
+        ]}
+      />
+
+      {tab === "matching" ? (
+        <div className="flex flex-col gap-5">
+          <MatchReview matches={matches} introducedMatchIds={introducedMatchIds} />
+          <RunMatching clientId={client.id} hasMatches={matches.length > 0} />
+          <PartnerShortlist result={shortlist} />
+        </div>
+      ) : null}
+
+      {tab === "research" ? (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <DossierPanel type="client" company={client} facts={dossier} sources={sources} />
+          <PrivateNotes type="client" companyId={client.id} notes={notes} />
+        </div>
+      ) : null}
+
+      {tab === "details" ? (
+        <Panel className="max-w-3xl">
+          <ClientForm action={updateClientAction.bind(null, client.id)} client={client} />
+        </Panel>
+      ) : null}
     </div>
   );
 }

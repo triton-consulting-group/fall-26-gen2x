@@ -2,35 +2,101 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export const outlineButton =
-  "inline-flex shrink-0 items-center justify-center rounded-lg border border-[#d7dee6] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1c2430] shadow-[0_1px_1px_rgba(16,24,40,0.04)] hover:bg-[#f7f9fb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c2430] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex shrink-0 items-center justify-center rounded-lg border border-[#d7dee6] bg-white px-3.5 py-1.5 text-sm font-medium text-[#14104c] shadow-[0_1px_1px_rgba(16,24,40,0.04)] hover:bg-[#f7f9fb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14104c] disabled:cursor-not-allowed disabled:opacity-60";
 
 export const primaryButton =
-  "inline-flex shrink-0 items-center justify-center rounded-lg bg-[#1c2430] px-3.5 py-1.5 text-sm font-medium text-white hover:bg-[#2c3846] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c2430] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex shrink-0 items-center justify-center rounded-lg bg-[#14104c] px-3.5 py-1.5 text-sm font-medium text-white hover:bg-[#251e7a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14104c] disabled:cursor-not-allowed disabled:opacity-60";
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
+export function PageHeader({ title, subtitle, action, badge }: { title: string; subtitle?: ReactNode; action?: ReactNode; badge?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-3xl font-semibold tracking-tight text-[#1c2430]">{title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#14104c]">{title}</h1>
+          {badge}
+        </div>
         {subtitle ? <p className="mt-1 text-sm text-[#6d7885]">{subtitle}</p> : null}
       </div>
-      {action}
+      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
     </header>
   );
 }
 
+/** Tabs as plain links (?tab=…), so each tab has its own URL and survives a refresh. */
+export function Tabs({ tabs, active }: { tabs: { key: string; label: string; href: string; count?: number }[]; active: string }) {
+  return (
+    <nav aria-label="Sections" className="-mb-px flex gap-6 overflow-x-auto border-b border-[#e3e9ef]">
+      {tabs.map((t) => {
+        const on = t.key === active;
+        return (
+          <Link
+            key={t.key}
+            href={t.href}
+            scroll={false}
+            aria-current={on ? "page" : undefined}
+            className={
+              "flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 pb-2.5 text-sm transition-colors " +
+              (on ? "border-[#0f8b8d] font-medium text-[#14104c]" : "border-transparent text-[#6d7885] hover:text-[#14104c]")
+            }
+          >
+            {t.label}
+            {t.count !== undefined ? (
+              <span className={"rounded-full px-1.5 text-xs " + (on ? "bg-[#14104c] text-white" : "bg-[#eef1f4] text-[#5c6773]")}>{t.count}</span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** A small labelled value, for summary strips. */
+export function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-[#7b8794]">{label}</dt>
+      <dd className="mt-0.5 text-sm text-[#14104c]">{children || "—"}</dd>
+    </div>
+  );
+}
+
+export function Notice({ tone = "warning", children }: { tone?: "warning" | "info"; children: ReactNode }) {
+  const cls = tone === "warning" ? "border-[#efe2b8] bg-[#fbf7e9] text-[#6f5718]" : "border-[#bfe3df] bg-[#eef8f7] text-[#0b5c60]";
+  return <div className={`rounded-lg border px-4 py-2.5 text-sm ${cls}`}>{children}</div>;
+}
+
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-sm text-[#3d6c96] hover:underline">
+    <Link href={href} className="text-sm text-[#0b7377] hover:underline">
       ← {children}
     </Link>
   );
 }
 
-export function Panel({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  count,
+  action,
+  children,
+  className = "",
+}: {
+  title?: string;
+  count?: number;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={`rounded-xl border border-[#e7eef2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
-      {title ? <h2 className="px-5 pt-4 text-[15px] font-semibold text-[#1c2430]">{title}</h2> : null}
+      {title ? (
+        <div className="flex items-center justify-between gap-3 px-5 pt-4">
+          <h2 className="text-[15px] font-semibold text-[#14104c]">
+            {title}
+            {count !== undefined ? <span className="ml-1.5 font-normal text-[#7b8794]">{count}</span> : null}
+          </h2>
+          {action}
+        </div>
+      ) : null}
       {children}
     </section>
   );
@@ -58,7 +124,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   const tones: Record<Tone, string> = {
     neutral: "bg-[#eef1f4] text-[#5c6773]",
     warning: "bg-[#f6efd4] text-[#8a6a1d]",
-    info: "bg-[#e6f0fa] text-[#3d6c96]",
+    info: "bg-[#dff3f1] text-[#0b7377]",
     success: "bg-[#e3f3e8] text-[#2f6b45]",
     danger: "bg-[#f8e5e3] text-[#9a3b31]",
   };
@@ -86,7 +152,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
 }
 
 export function Td({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <td className={`px-5 py-3.5 align-top text-[#1c2430] ${className}`}>{children}</td>;
+  return <td className={`px-5 py-3.5 align-top text-[#14104c] ${className}`}>{children}</td>;
 }
 
 export function DetailList({ items }: { items: [string, ReactNode][] }) {
@@ -95,7 +161,7 @@ export function DetailList({ items }: { items: [string, ReactNode][] }) {
       {items.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="text-[#6d7885]">{term}</dt>
-          <dd className="whitespace-pre-line text-[#1c2430]">{value || "—"}</dd>
+          <dd className="whitespace-pre-line text-[#14104c]">{value || "—"}</dd>
         </div>
       ))}
     </dl>

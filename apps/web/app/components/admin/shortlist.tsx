@@ -9,12 +9,9 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
   const { candidates, excluded, notes } = result;
 
   return (
-    <Panel title={`Shortlist (${candidates.length})`}>
-      <p className="px-5 text-sm text-[#6d7885]">
-        Approved partners that pass the expertise, availability, timeline and deal-size checks, best first. They are
-        ranked by needs covered, credentials their website mentions, and words their profile shares with the project.
-        The top {SHORTLIST_SIZE} are sent to Claude when you run matching. Website data can only help a partner: nothing
-        it leaves out counts against them.
+    <Panel title="Shortlist" count={candidates.length}>
+      <p className="px-5 pt-0.5 text-sm text-[#6d7885]">
+        Approved partners that fit the needs, timing and budget, best first. The top {SHORTLIST_SIZE} go to Claude.
       </p>
       {notes.length ? (
         <ul className="mt-2 px-5 text-sm text-[#8a6d1f]">
@@ -25,9 +22,9 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
       ) : null}
 
       {candidates.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-[#6d7885]">No approved partner made the shortlist. See the notes above and the partners left out below.</p>
+        <p className="px-5 py-4 text-sm text-[#6d7885]">No approved partner fits yet.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-[#eef2f5]">
+        <ul className="mt-3 divide-y divide-[#eef2f5] border-t border-[#eef2f5]">
           {candidates.map(({ partner, matchedAreas, fromDossier, signals }) => (
             <li key={partner.id} className="flex flex-col gap-1 px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-col gap-1">
@@ -52,8 +49,8 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
 
       {excluded.length ? (
         <details className="border-t border-[#eef2f5] px-5 py-3 text-sm">
-          <summary className="cursor-pointer text-[#3d6c96]">
-            {excluded.length} {excluded.length === 1 ? "partner" : "partners"} left out
+          <summary className="cursor-pointer text-[#0b7377]">
+            {excluded.length} {excluded.length === 1 ? "partner" : "partners"} left out, and why
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {excluded.map(({ partner, reasons }) => (

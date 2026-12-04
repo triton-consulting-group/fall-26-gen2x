@@ -27,12 +27,12 @@ export function EmailConnection({ status, result }: { status: GmailStatus; resul
           <>
             <div className="flex items-center gap-2">
               <Pill tone="success">Connected</Pill>
-              <span className="font-medium text-[#1c2430]">{status.email}</span>
+              <span className="font-medium text-[#14104c]">{status.email}</span>
               <span className="text-[#6d7885]">since {formatDate(status.connectedAt)}</span>
             </div>
             <div className="flex items-center gap-3">
               {/* A full page load, not a client-side link: the route redirects to Google. */}
-              <a href="/admin/settings/gmail/connect" className="text-[#3d6c96] hover:underline">
+              <a href="/admin/settings/gmail/connect" className="text-[#0b7377] hover:underline">
                 Use a different account
               </a>
               <form action={disconnectGmailAction}>

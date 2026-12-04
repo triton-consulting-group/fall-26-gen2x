@@ -68,16 +68,16 @@ export function IntroEditor({ intro, gmail }: { intro: IntroWithMatch & GmailFie
         name="email_draft"
         label="Intro email"
         rows={8}
-        hint="Edit the note you would send. Saving doesn't email anyone."
+        hint="Saving doesn't email anyone."
         errors={errors.email_draft}
         defaultValue={intro.email_draft ?? intro.final_email ?? undefined}
       />
 
       {intro.final_email ? (
-        <div>
-          <p className="text-sm font-medium">{sentFromGmail ? `Sent from ${intro.sent_from ?? "Gmail"}` : "Recorded when marked sent"}</p>
-          <p className="mt-1 whitespace-pre-line text-sm text-[#3d4c5c]">{intro.final_email}</p>
-        </div>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-[#0b7377]">{sentFromGmail ? `Email as sent from ${intro.sent_from ?? "Gmail"}` : "Email as recorded when sent"}</summary>
+          <p className="mt-2 whitespace-pre-line text-[#3d4c5c]">{intro.final_email}</p>
+        </details>
       ) : null}
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -136,16 +136,13 @@ export function IntroEditor({ intro, gmail }: { intro: IntroWithMatch & GmailFie
         ) : intro.sent_at ? (
           "Already recorded as sent, so it can't be sent again from here."
         ) : connected ? (
-          <>
-            Send from Gmail emails both contacts from {gmail.email}. Create a draft to look it over in Gmail first. Mark as sent only
-            records an intro that went out some other way.
-          </>
+          <>Sends to both contacts from {gmail.email}. Use Mark as sent for intros sent another way.</>
         ) : (
           <>
-            <Link href="/admin/settings" className="text-[#3d6c96] hover:underline">
+            <Link href="/admin/settings" className="text-[#0b7377] hover:underline">
               Connect the Gen2X Gmail inbox
             </Link>{" "}
-            to draft and send intros from here. Until then, Mark as sent records an intro that went out some other way.
+            to send from here. Until then, use Mark as sent.
           </>
         )}
       </p>

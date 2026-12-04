@@ -19,7 +19,7 @@ const BUILT_IN_NOTES: Record<string, string> = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#1c2430] placeholder:text-[#9aa5b1] focus:border-[#3d6c96] focus:outline-none";
+  "w-full rounded-lg border border-[#d7dee6] px-3 py-1.5 text-sm text-[#14104c] placeholder:text-[#9aa5b1] focus:border-[#0b7377] focus:outline-none";
 
 /** The editable list of public sources on the Settings page. */
 export function DossierSources({ sources }: { sources: SourceConfig[] }) {
@@ -43,9 +43,9 @@ function SourceRow({ source: s }: { source: SourceConfig }) {
     <li className="px-5 py-3.5 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <span className="font-semibold text-[#1c2430]">{s.name}</span>
+          <span className="font-semibold text-[#14104c]">{s.name}</span>
           {custom ? (
-            <a href={`https://${s.domain}`} target="_blank" rel="noreferrer noopener" className="ml-2 text-xs text-[#3d6c96] hover:underline">
+            <a href={`https://${s.domain}`} target="_blank" rel="noreferrer noopener" className="ml-2 text-xs text-[#0b7377] hover:underline">
               {s.domain}
             </a>
           ) : null}
@@ -58,7 +58,7 @@ function SourceRow({ source: s }: { source: SourceConfig }) {
       </div>
 
       <details className="mt-1">
-        <summary className="cursor-pointer text-xs text-[#3d6c96] hover:underline">Edit</summary>
+        <summary className="cursor-pointer text-xs text-[#0b7377] hover:underline">Edit</summary>
         <form action={action} className="mt-2 grid gap-2 sm:grid-cols-2">
           <input type="hidden" name="key" value={s.key} />
           <label className="flex flex-col gap-1">
@@ -89,7 +89,7 @@ function SourceRow({ source: s }: { source: SourceConfig }) {
           </label>
           <label className="flex items-center gap-2 self-end pb-1.5">
             <input type="checkbox" name="enabled" defaultChecked={s.enabled} className="h-4 w-4" />
-            <span className="text-sm text-[#1c2430]">Use this source</span>
+            <span className="text-sm text-[#14104c]">Use this source</span>
           </label>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <button type="submit" className={outlineButton} disabled={pending}>
@@ -112,7 +112,7 @@ function AddSource() {
   const [state, action, pending] = useActionState<SourceFormState, FormData>(addSourceAction, { status: "idle" });
   return (
     <details className="border-t border-[#eef2f5] px-5 py-3 text-sm" open={state.status === "error"}>
-      <summary className="cursor-pointer text-[#3d6c96]">Add a source</summary>
+      <summary className="cursor-pointer text-[#0b7377]">Add a source</summary>
       <p className="mt-2 text-xs text-[#6d7885]">
         Claude searches only this site for news about each company and links every fact to the page it came from.
       </p>
