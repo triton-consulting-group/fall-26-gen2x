@@ -9,12 +9,12 @@ export function PartnerShortlist({ result }: { result: PrefilterResult<PartnerRo
   const { candidates, excluded, notes } = result;
 
   return (
-    <Panel title={`Pre-score shortlist (${candidates.length})`}>
+    <Panel title={`Shortlist (${candidates.length})`}>
       <p className="px-5 text-sm text-[#6d7885]">
-        The approved partners Claude would score for this client, best first. Partners must pass the checks for expertise,
-        availability, timeline, and deal size, then are ranked by needs covered, credentials their website mentions, and
-        words their profile shares with the project. Only the top {SHORTLIST_SIZE} go on. Website data can only help a
-        partner: nothing it leaves out counts against them.
+        Approved partners that pass the expertise, availability, timeline and deal-size checks, best first. They are
+        ranked by needs covered, credentials their website mentions, and words their profile shares with the project.
+        The top {SHORTLIST_SIZE} are sent to Claude when you run matching. Website data can only help a partner: nothing
+        it leaves out counts against them.
       </p>
       {notes.length ? (
         <ul className="mt-2 px-5 text-sm text-[#8a6d1f]">
