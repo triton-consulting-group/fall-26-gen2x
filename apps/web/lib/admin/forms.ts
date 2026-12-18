@@ -58,6 +58,7 @@ export const adminPartnerSchema = z.object({
   email,
   expertise: z.array(z.enum(values(EXPERTISE_OPTIONS))).default([]),
   capabilities: optionalText("Capabilities", 4000),
+  previous_engagements: optionalText("Previous engagements", 4000),
   availability: optionalPick(AVAILABILITY_OPTIONS),
   preferred_deal_size: optionalPick(DEAL_SIZE_OPTIONS),
   geographic_focus: optionalPick(GEOGRAPHIC_FOCUS_OPTIONS),

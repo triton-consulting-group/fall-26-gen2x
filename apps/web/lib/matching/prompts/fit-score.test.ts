@@ -55,6 +55,20 @@ test("message includes client fields, fact ids, partner id, outcomes and admin c
   }
 });
 
+test("previous engagements and the Gen2X rating reach Claude, and are marked when missing", () => {
+  const [c] = input.candidates;
+  const withBoth = buildFitScoreMessage({
+    ...input,
+    candidates: [{ ...c, partner: { ...c.partner, previous_engagements: "Ran IND tox for two oncology startups", rating: 4, rating_note: "On time" } }],
+  });
+  assert.ok(withBoth.includes("previous engagements: Ran IND tox for two oncology startups"));
+  assert.ok(withBoth.includes("gen2x rating: 4/5 (On time)"));
+
+  const without = buildFitScoreMessage(input);
+  assert.ok(without.includes("previous engagements: (not provided)"));
+  assert.ok(without.includes("gen2x rating: not rated"));
+});
+
 test("missing fields and empty lists are marked, not left blank", () => {
   const msg = buildFitScoreMessage({ ...input, clientFacts: [], clientNotes: undefined, extraContext: null, candidates: [] });
   assert.ok(msg.includes("(none)"));

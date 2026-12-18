@@ -42,6 +42,29 @@ export const email = () =>
 export const requiredPick = (message: string, options: readonly Option[]) =>
   z.enum(values(options), { error: message });
 
+/**
+ * Where a lead came from, read from `?src=` on the form URL (e.g. a conference QR code).
+ * Anything that isn't a short tag is dropped rather than rejected, so a bad link never blocks a submission.
+ */
+export const sourceTag = () =>
+  z
+    .string()
+    .optional()
+    .transform((v) => {
+      const tag = v?.trim().toLowerCase();
+      return tag && /^[a-z0-9_-]{1,60}$/.test(tag) ? tag : null;
+    });
+
+/** Props of a form page. Next passes search params as a promise. */
+export type FormPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+/** Read `?src=` and `?t=` from a page's search params. */
+export async function readFormParams(searchParams: FormPageProps["searchParams"]) {
+  const params = await searchParams;
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  return { source: first(params.src), token: first(params.t) };
+}
+
 /** Optional dropdown. Blank becomes null in the database. */
 export const optionalPick = (options: readonly Option[]) =>
   z

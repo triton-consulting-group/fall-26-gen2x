@@ -6,7 +6,7 @@ import { SelectField } from "@/app/components/form/fields";
 import { INDUSTRY_OPTIONS } from "@/lib/forms/client-intake";
 import { submitClientIntro } from "./actions";
 
-export function ClientIntakeForm() {
+export function ClientIntakeForm({ source }: { source?: string }) {
   return (
     <FormShell
       action={submitClientIntro}
@@ -14,6 +14,7 @@ export function ClientIntakeForm() {
       successTitle="Thanks, we've got your details."
       successMessage="Someone from Gen2X will follow up with you by email."
       footnote="We only use these details to follow up with you."
+      hiddenFields={{ source }}
     >
       {(errors, values) => (
         <fieldset className="flex flex-col gap-5">

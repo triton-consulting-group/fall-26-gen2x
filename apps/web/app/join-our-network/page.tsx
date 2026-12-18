@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readFormParams, type FormPageProps } from "@/lib/forms/shared";
 import { PartnerIntakeForm } from "./partner-intake-form";
 
 export const metadata: Metadata = {
@@ -6,7 +7,9 @@ export const metadata: Metadata = {
   description: "Tell us about your organization and the services you offer.",
 };
 
-export default function JoinOurNetworkPage() {
+export default async function JoinOurNetworkPage({ searchParams }: FormPageProps) {
+  const { source } = await readFormParams(searchParams);
+
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       <header className="mb-10">
@@ -15,7 +18,7 @@ export default function JoinOurNetworkPage() {
           Tell us about your organization and what you offer. We&apos;ll be in touch about working together.
         </p>
       </header>
-      <PartnerIntakeForm />
+      <PartnerIntakeForm source={source} />
     </main>
   );
 }

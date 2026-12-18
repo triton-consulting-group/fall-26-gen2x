@@ -6,7 +6,8 @@ import { SelectField, TextAreaField } from "@/app/components/form/fields";
 import { BUDGET_OPTIONS, INDUSTRY_OPTIONS, TIMELINE_OPTIONS } from "@/lib/forms/client-intake";
 import { submitClientDetails } from "../actions";
 
-export function ClientDetailsForm() {
+/** With a `token` the lead already exists, so only the project fields are shown. */
+export function ClientDetailsForm({ source, token }: { source?: string; token?: string }) {
   return (
     <FormShell
       action={submitClientDetails}
@@ -14,14 +15,17 @@ export function ClientDetailsForm() {
       successTitle="Thanks, we've got your project details."
       successMessage="Our team will review your project and follow up by email."
       footnote="We only use these details to match you with partners."
+      hiddenFields={{ source, detail_token: token }}
     >
       {(errors, values) => (
         <>
-          <fieldset className="flex flex-col gap-5">
-            <legend className="mb-4 text-lg font-semibold">About you</legend>
-            <ContactFields errors={errors} values={values} />
-            <SelectField name="industry" label="Industry" required options={INDUSTRY_OPTIONS} errors={errors.industry} defaultValue={values.industry} />
-          </fieldset>
+          {!token && (
+            <fieldset className="flex flex-col gap-5">
+              <legend className="mb-4 text-lg font-semibold">About you</legend>
+              <ContactFields errors={errors} values={values} />
+              <SelectField name="industry" label="Industry" required options={INDUSTRY_OPTIONS} errors={errors.industry} defaultValue={values.industry} />
+            </fieldset>
+          )}
 
           <fieldset className="flex flex-col gap-5">
             <legend className="mb-4 text-lg font-semibold">Your project</legend>

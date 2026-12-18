@@ -52,6 +52,13 @@ export function PartnerForm({ action, partner }: { action: Action; partner: Part
           </div>
           <CheckboxGroupField name="expertise" label="Areas of expertise" options={EXPERTISE_OPTIONS} errors={errors.expertise} defaultValues={partner.expertise ?? []} />
           <TextAreaField name="capabilities" label="Capabilities" rows={5} errors={errors.capabilities} defaultValue={partner.capabilities ?? undefined} />
+          <TextAreaField
+            name="previous_engagements"
+            label="Previous engagements"
+            rows={4}
+            errors={errors.previous_engagements}
+            defaultValue={partner.previous_engagements ?? undefined}
+          />
           <div className="grid gap-5 sm:grid-cols-3">
             <SelectField name="preferred_deal_size" label="Deal size" options={DEAL_SIZE_OPTIONS} placeholder="Not provided" errors={errors.preferred_deal_size} defaultValue={partner.preferred_deal_size ?? ""} />
             <SelectField name="availability" label="Availability" options={AVAILABILITY_OPTIONS} placeholder="Not provided" errors={errors.availability} defaultValue={partner.availability ?? ""} />
