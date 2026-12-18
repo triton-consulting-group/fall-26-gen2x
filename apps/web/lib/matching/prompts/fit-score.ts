@@ -8,7 +8,7 @@
 // next week's work and live elsewhere.
 
 export const PROMPT_ID = "fit-score";
-export const PROMPT_VERSION = "1.1.0-draft";
+export const PROMPT_VERSION = "1.2.0-draft";
 
 /** The five criteria from the workflow doc, in the order Claude should score them. */
 export const CRITERIA = [
@@ -136,6 +136,8 @@ export type FitScorePartner = {
   company_name: string;
   expertise: string[] | null;
   capabilities: string | null;
+  /** Past projects the partner listed on its application (own column since the detail-links migration). */
+  previous_engagements?: string | null;
   availability: string | null;
   preferred_deal_size: string | null;
   geographic_focus: string | null;
@@ -265,6 +267,7 @@ export function buildFitScoreMessage(input: FitScoreInput): string {
 company: ${clean(p.company_name)}
 expertise: ${p.expertise?.length ? p.expertise.map(clean).join(", ") : "(not provided)"}
 capabilities: ${clean(p.capabilities)}
+previous engagements: ${clean(p.previous_engagements)}
 preferred deal size: ${clean(p.preferred_deal_size)}
 availability: ${clean(p.availability)}
 geographic focus: ${clean(p.geographic_focus)}
