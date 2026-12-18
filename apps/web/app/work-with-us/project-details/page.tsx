@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// The form's Server Action starts the first match run in after(), which shares this page's time
+// limit. A Claude scoring run can take 30-60 seconds, longer than most hosts' default.
+export const maxDuration = 120;
+
 export default async function ProjectDetailsPage({ searchParams }: FormPageProps) {
   const { source, token } = await readFormParams(searchParams);
   // A follow-up link (?t=) adds the project to a lead we already have, so we skip the contact fields.

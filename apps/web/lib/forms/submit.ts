@@ -52,19 +52,24 @@ const saveFailed = (values: FormData): SubmitState => ({
   values: Object.fromEntries([...values.entries()].filter((e): e is [string, string] => typeof e[1] === "string")),
 });
 
-/** Validate a submitted form and insert it as one new row in `table`. */
+/**
+ * Validate a submitted form and insert it as one new row in `table`.
+ * Pass `id` (from crypto.randomUUID()) when the server needs the new row's id afterwards: the public
+ * role can insert but not read back, so the server picks the id up front.
+ */
 export async function submitForm(
   table: "clients" | "partners",
   schema: z.ZodType<Record<string, unknown>>,
   formData: FormData,
+  id?: string,
 ): Promise<SubmitState> {
   const result = parseForm(schema, formData);
   if (!result.ok) return result.state;
 
   try {
     const supabase = createSupabaseServerClient();
-    // id, status, detail_token and created_at are set by the database.
-    const { error } = await supabase.from(table).insert(normalizeRecord(result.data));
+    // status, detail_token and created_at are set by the database; id too unless the caller chose one.
+    const { error } = await supabase.from(table).insert({ ...normalizeRecord(result.data), ...(id ? { id } : {}) });
     if (error) throw error;
   } catch (err) {
     console.error(`[${table}-intake] insert failed`, err);
