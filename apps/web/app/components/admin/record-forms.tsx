@@ -2,7 +2,7 @@
 
 import { CheckboxGroupField, SelectField, TextAreaField, TextField } from "@/app/components/form/fields";
 import type { AdminFormState } from "@/lib/admin/forms";
-import { CLIENT_STATUSES, PARTNER_STATUSES, type ClientRow, type PartnerRow } from "@/lib/admin/schema";
+import { CLIENT_STATUSES, PARTNER_RATINGS, PARTNER_STATUSES, type ClientRow, type PartnerRow } from "@/lib/admin/schema";
 import { BUDGET_OPTIONS, INDUSTRY_OPTIONS, TIMELINE_OPTIONS } from "@/lib/forms/client-intake";
 import {
   AVAILABILITY_OPTIONS,
@@ -57,6 +57,19 @@ export function PartnerForm({ action, partner }: { action: Action; partner: Part
             <SelectField name="availability" label="Availability" options={AVAILABILITY_OPTIONS} placeholder="Not provided" errors={errors.availability} defaultValue={partner.availability ?? ""} />
             <SelectField name="geographic_focus" label="Geographic focus" options={GEOGRAPHIC_FOCUS_OPTIONS} placeholder="Not provided" errors={errors.geographic_focus} defaultValue={partner.geographic_focus ?? ""} />
           </div>
+          <div className="grid gap-5 sm:grid-cols-3">
+            <SelectField name="rating" label="Gen2X rating" options={PARTNER_RATINGS} placeholder="Not rated" errors={errors.rating} defaultValue={partner.rating ? String(partner.rating) : ""} />
+            <div className="sm:col-span-2">
+              <TextField
+                name="rating_note"
+                label="Why this rating"
+                placeholder="e.g. Delivered the Kestrel study on time; slow to reply"
+                errors={errors.rating_note}
+                defaultValue={partner.rating_note ?? undefined}
+              />
+            </div>
+          </div>
+          <p className="-mt-2 text-sm text-[#6d7885]">Internal only. Claude uses the rating as track-record evidence when scoring matches.</p>
         </>
       )}
     </AdminForm>

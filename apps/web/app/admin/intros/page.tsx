@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IntroDrafter } from "@/app/components/admin/intro-drafter";
 import { IntroEditor } from "@/app/components/admin/intro-editor";
 import { formatDate, formatMoney, outcomeTone, PageHeader, Panel, Pill, Tabs } from "@/app/components/admin/ui";
 import { listIntroductions } from "@/lib/admin/queries";
 import { getGmailStatus } from "@/lib/email/status-store";
 import { INTRO_OUTCOMES, labelFor } from "@/lib/admin/schema";
+
+/** Short, stable key for a draft's text. */
+function draftKey(text: string | null) {
+  let h = 0;
+  for (const ch of text ?? "") h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return String(h);
+}
 
 function daysSince(iso: string) {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -93,7 +101,9 @@ export default async function IntrosPage({ searchParams }: PageProps<"/admin/int
                       </Link>
                     ) : null}
                   </div>
-                  <IntroEditor intro={intro} gmail={gmail} />
+                  {!intro.sent_at ? <IntroDrafter introId={intro.id} hasDraft={Boolean(intro.email_draft?.trim())} /> : null}
+                  {/* Keyed on the draft so a new Claude draft replaces what the box shows. */}
+                  <IntroEditor key={draftKey(intro.email_draft)} intro={intro} gmail={gmail} />
                 </div>
               </details>
             );

@@ -15,6 +15,14 @@ export const CLIENT_STATUSES = [
   { value: "closed", label: "Closed" },
 ] as const satisfies readonly Option[];
 
+export const PARTNER_RATINGS = [
+  { value: "5", label: "5 – Excellent" },
+  { value: "4", label: "4 – Good" },
+  { value: "3", label: "3 – Okay" },
+  { value: "2", label: "2 – Weak" },
+  { value: "1", label: "1 – Poor" },
+] as const satisfies readonly Option[];
+
 export const PARTNER_STATUSES = [
   { value: "pending", label: "Applied" },
   { value: "reviewing", label: "Reviewing" },
@@ -67,6 +75,9 @@ export type PartnerRow = {
   preferred_deal_size: string | null;
   geographic_focus: string | null;
   website: string | null;
+  /** Gen2X's own 1-5 rating (migration 20261204120000_partner_rating). Null = not rated. */
+  rating?: number | null;
+  rating_note?: string | null;
   status: PartnerStatus;
   created_at: string;
 };

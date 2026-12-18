@@ -67,7 +67,18 @@ export async function updatePartnerAction(id: string, _prev: AdminFormState, for
   if (!parsed.success) return invalid(parsed.error);
 
   const db = await requireAdminDb();
-  const { error } = await db.from("partners").update(normalizeRecord(parsed.data)).eq("id", id);
+  const record = normalizeRecord(parsed.data);
+  const { error } = await db.from("partners").update(record).eq("id", id);
+  if (error && isMissingRatingColumn(error)) {
+    // Database without the partner_rating migration yet: save everything else.
+    const rest: Partial<typeof record> = { ...record };
+    delete rest.rating;
+    delete rest.rating_note;
+    const retry = await db.from("partners").update(rest).eq("id", id);
+    if (retry.error) return failed("update partner", retry.error);
+    revalidatePath("/admin", "layout");
+    return { status: "saved", message: "Partner saved. Ratings can't be stored until the partner_rating migration is applied." };
+  }
   if (error) return failed("update partner", error);
 
   revalidatePath("/admin", "layout");
@@ -160,4 +171,9 @@ export async function updateIntroductionAction(id: string, _prev: AdminFormState
     status: "saved",
     message: markSent ? "Recorded as sent. Use this when the email went out some other way." : "Introduction saved.",
   };
+}
+
+/** Postgres "undefined column" / PostgREST "column not in schema cache" for the rating columns. */
+function isMissingRatingColumn(error: { code?: string; message?: string }) {
+  return (error.code === "42703" || error.code === "PGRST204") && /rating/.test(error.message ?? "");
 }

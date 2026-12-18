@@ -3,7 +3,7 @@ import Link from "next/link";
 import { setPartnerStatusAction } from "@/app/admin/actions";
 import { IntakeFlagPills } from "@/app/components/admin/intake";
 import { StatusButton } from "@/app/components/admin/status-button";
-import { formatDate, PageHeader, Panel, partnerStatusTone, Pill, Table, Tabs, Td } from "@/app/components/admin/ui";
+import { formatDate, PageHeader, Panel, partnerStatusTone, Pill, Rating, Table, Tabs, Td } from "@/app/components/admin/ui";
 import type { PartnerRow } from "@/lib/admin/schema";
 import { listPartners } from "@/lib/admin/queries";
 import { labelFor, PARTNER_STATUSES } from "@/lib/admin/schema";
@@ -96,7 +96,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
           {(view === "network" ? directory : rejected).length === 0 ? (
             <p className="px-5 py-6 text-sm text-[#6d7885]">{view === "network" ? "No approved partners yet." : "No rejected partners."}</p>
           ) : (
-            <Table head={["Partner", "Expertise", "Availability", "Region"]}>
+            <Table head={["Partner", "Expertise", "Availability", "Region", "Rating"]}>
               {(view === "network" ? directory : rejected).map((p: PartnerRow) => (
                 <tr key={p.id} className="relative hover:bg-[#f9fbfc]">
                   <Td>
@@ -111,6 +111,9 @@ export default async function PartnersPage({ searchParams }: PageProps<"/admin/p
                   <Td className="max-w-xs">{expertiseLabels(p.expertise)}</Td>
                   <Td>{labelFor(AVAILABILITY_OPTIONS, p.availability)}</Td>
                   <Td>{labelFor(GEOGRAPHIC_FOCUS_OPTIONS, p.geographic_focus)}</Td>
+                  <Td>
+                    <Rating value={p.rating} />
+                  </Td>
                 </tr>
               ))}
             </Table>

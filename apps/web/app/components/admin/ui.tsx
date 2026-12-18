@@ -60,6 +60,22 @@ export function Stat({ label, children }: { label: string; children: ReactNode }
   );
 }
 
+const RATING_WORDS = ["", "Poor", "Weak", "Okay", "Good", "Excellent"];
+
+/** Gen2X's 1-5 partner rating as stars, e.g. ★★★★☆ Good. */
+export function Rating({ value }: { value: number | null | undefined }) {
+  if (!value) return <span className="text-[#7b8794]">Not rated</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" aria-label={`Rated ${value} out of 5`}>
+      <span aria-hidden className="tracking-tight text-[#0f8b8d]">
+        {"★".repeat(value)}
+        <span className="text-[#d3dde3]">{"★".repeat(5 - value)}</span>
+      </span>
+      <span className="text-[#3d4c5c]">{RATING_WORDS[value]}</span>
+    </span>
+  );
+}
+
 export function Notice({ tone = "warning", children }: { tone?: "warning" | "info"; children: ReactNode }) {
   const cls = tone === "warning" ? "border-[#efe2b8] bg-[#fbf7e9] text-[#6f5718]" : "border-[#bfe3df] bg-[#eef8f7] text-[#0b5c60]";
   return <div className={`rounded-lg border px-4 py-2.5 text-sm ${cls}`}>{children}</div>;
