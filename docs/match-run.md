@@ -1,19 +1,36 @@
-# Running a match (server-side interface)
+# Running a match
 
-Scoring a client against the approved partners is a server-side function. There is no Run Matching
-button yet; this page says what a button or Server Action needs to call.
+Scoring a client against the approved partners is a server-side function with two entry points.
+
+## When it runs
+
+1. **Automatically, when a client finishes the project-details form** (`/work-with-us/project-details`,
+   with or without a follow-up link). `submitClientDetails` in `app/work-with-us/actions.ts` saves the
+   project, then starts the client's first run with Next's `after()`, so the visitor doesn't wait. The
+   short intro form (`/work-with-us`) doesn't trigger it, because it has no project details to score.
+2. **By an admin**, with **Run matching** on the client page (`/admin/clients/<id>`). Use it for reruns,
+   with optional extra context for Claude.
+
+The automatic run only happens if the client has never been matched, so resubmitting a follow-up
+link can't run up Claude calls. Failures are logged as `[auto-match]` in the server logs, and nothing
+is saved; Run matching still works. The page sets `maxDuration = 120` because `after()` shares the
+page's time limit and a run can take 30-60 seconds.
 
 ## Call
 
 ```ts
-import { runMatchForClient } from "@/lib/matching/service";
+import { runMatchForClient, runMatchForNewClient } from "@/lib/matching/service";
 
+// Admin Server Actions: checks the admin password (requireAdminDb) first.
 const result = await runMatchForClient(clientId, extraContext /* optional text from the admin */);
+
+// Public intake only, inside after(): uses the service-role client and skips clients already matched.
+const auto = await runMatchForNewClient(clientId);
 ```
 
-`runMatchForClient` is server-only. It checks the admin password itself (`requireAdminDb`), so call
-it from a Server Action under `/admin`, like the other admin actions. Never call it from a public
-route: it reads private dossier notes.
+Both are server-only and read private dossier notes. Never return their results to a public visitor.
+Pass `runMatchForNewClient` only a client id the server created or looked up itself, never an id
+from the request.
 
 ## What it does
 
@@ -49,14 +66,7 @@ columns are null on matches created before scoring existed.
 
 `message` is safe to show to an admin. No failure saves anything, and none includes note text.
 
-## What the UI still needs
-
-- A Server Action that calls `runMatchForClient`, then `revalidatePath("/admin/clients/" + clientId)`.
-  `useActionState` with a pending label works well (see `app/components/admin/dossier-refresh.tsx`).
-  A run takes several seconds.
-- Disable the button while pending (two quick runs would create two runs).
-- `MatchReview` currently shows only `fit_score` and `match_rationale`. Showing `criterion_scores`,
-  `evidence`, `risks` and `questions` is a UI change.
+`runMatchForNewClient` can also return `already_matched` (the client has a run already; not an error).
 
 ## Configuration
 

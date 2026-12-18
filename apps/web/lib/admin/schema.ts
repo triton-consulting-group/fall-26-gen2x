@@ -60,6 +60,10 @@ export type ClientRow = {
   technical_requirements: string | null;
   /** Where the public dossier lookups start. Null until set or guessed from the email domain. */
   website: string | null;
+  /** Where the lead came from (?src= on the form link). Migration 20261218120000_detail_links_and_source. */
+  source?: string | null;
+  /** Private key for the follow-up form link (/work-with-us/project-details?t=…). */
+  detail_token?: string | null;
   status: ClientStatus;
   created_at: string;
 };
@@ -71,10 +75,16 @@ export type PartnerRow = {
   email: string;
   expertise: string[] | null;
   capabilities: string | null;
+  /** Past projects the partner listed on its application. Older partners have this inside capabilities. */
+  previous_engagements?: string | null;
   availability: string | null;
   preferred_deal_size: string | null;
   geographic_focus: string | null;
   website: string | null;
+  /** Where the lead came from (?src= on the form link). */
+  source?: string | null;
+  /** Private key for the follow-up form link (/partner-with-us?t=…). */
+  detail_token?: string | null;
   /** Gen2X's own 1-5 rating (migration 20261204120000_partner_rating). Null = not rated. */
   rating?: number | null;
   rating_note?: string | null;

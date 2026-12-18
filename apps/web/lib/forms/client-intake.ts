@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { email, optionalText, requiredPick, requiredText, type Option } from "./shared";
+import { email, optionalText, requiredPick, requiredText, sourceTag, type Option } from "./shared";
 
 export const INDUSTRY_OPTIONS = [
   { value: "biotech", label: "Biotech" },
@@ -35,12 +35,16 @@ export const clientIntroSchema = z.object({
   contact_name: requiredText("Name", 120),
   email: email(),
   industry: requiredPick("Please choose an industry.", INDUSTRY_OPTIONS),
+  source: sourceTag(),
 });
 
-/** Detailed client form (/work-with-us/project-details): sent later, once a lead has a project. */
-export const clientDetailsSchema = clientIntroSchema.extend({
+/** Project fields, sent later once a lead has a project. A follow-up link saves only these onto the existing lead. */
+export const clientProjectSchema = z.object({
   project_scope: requiredText("Project scope", 4000),
   budget_range: requiredPick("Please choose a budget range.", BUDGET_OPTIONS),
   timeline: requiredPick("Please choose a timeline.", TIMELINE_OPTIONS),
   technical_requirements: optionalText("Technical requirements", 4000),
 });
+
+/** Detailed client form (/work-with-us/project-details) without a link: a new lead with a project. */
+export const clientDetailsSchema = clientIntroSchema.extend(clientProjectSchema.shape);

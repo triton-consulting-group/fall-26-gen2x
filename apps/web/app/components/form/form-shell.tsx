@@ -10,6 +10,8 @@ type Props = {
   successTitle: string;
   successMessage: string;
   footnote?: string;
+  /** Sent with every submit but never shown, e.g. the lead source or a follow-up link's token. Empty values are left out. */
+  hiddenFields?: Record<string, string | undefined>;
   /** Renders the fields, given current errors and the values to restore after a failed submit. */
   children: (errors: FieldErrors, values: Record<string, string>) => ReactNode;
 };
@@ -17,7 +19,7 @@ type Props = {
 const initialState: SubmitState = { status: "idle" };
 
 /** Shared wrapper for public intake forms: error banner, spam honeypot, submit button and thank-you screen. */
-export function FormShell({ action, submitLabel, successTitle, successMessage, footnote, children }: Props) {
+export function FormShell({ action, submitLabel, successTitle, successMessage, footnote, hiddenFields = {}, children }: Props) {
   const [state, formAction, pending] = useActionState(action, initialState);
 
   if (state.status === "success") {
@@ -43,6 +45,8 @@ export function FormShell({ action, submitLabel, successTitle, successMessage, f
       )}
 
       {children(errors, values)}
+
+      {Object.entries(hiddenFields).map(([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />)}
 
       {/* Honeypot: hidden from people and screen readers. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">

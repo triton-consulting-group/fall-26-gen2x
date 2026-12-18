@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readFormParams, type FormPageProps } from "@/lib/forms/shared";
 import { ClientIntakeForm } from "./client-intake-form";
 
 export const metadata: Metadata = {
@@ -6,7 +7,9 @@ export const metadata: Metadata = {
   description: "Get in touch with Gen2X about working together.",
 };
 
-export default function WorkWithUsPage() {
+export default async function WorkWithUsPage({ searchParams }: FormPageProps) {
+  const { source } = await readFormParams(searchParams);
+
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       <header className="mb-10">
@@ -15,7 +18,7 @@ export default function WorkWithUsPage() {
           Leave your details and we&apos;ll be in touch. We connect biotech teams with vetted CROs, CDMOs and consultants.
         </p>
       </header>
-      <ClientIntakeForm />
+      <ClientIntakeForm source={source} />
     </main>
   );
 }

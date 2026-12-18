@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { updateClientAction } from "@/app/admin/actions";
+import { FollowUpLink } from "@/app/components/admin/follow-up-link";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { DossierPanel } from "@/app/components/admin/dossier";
 import { ClientSummary, MatchReview } from "@/app/components/admin/match-review";
@@ -73,6 +74,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
         }
       />
       <IntakeChecks kind="client" duplicates={duplicates} email={client.email} />
+      <FollowUpLink path="/work-with-us/project-details" token={client.detail_token} source={client.source} />
       <ClientSummary
         categories={categories}
         projectScope={client.project_scope}

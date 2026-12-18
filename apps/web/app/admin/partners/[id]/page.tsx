@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setPartnerStatusAction, updatePartnerAction } from "@/app/admin/actions";
 import { DossierPanel } from "@/app/components/admin/dossier";
+import { FollowUpLink } from "@/app/components/admin/follow-up-link";
 import { IntakeChecks } from "@/app/components/admin/intake";
 import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerForm } from "@/app/components/admin/record-forms";
@@ -63,6 +64,7 @@ export default async function PartnerDetailPage({ params, searchParams }: PagePr
         }
       />
       <IntakeChecks kind="partner" duplicates={duplicates} email={partner.email} />
+      <FollowUpLink path="/partner-with-us" token={partner.detail_token} source={partner.source} />
 
       <Panel className="px-5 py-4">
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -94,6 +96,13 @@ export default async function PartnerDetailPage({ params, searchParams }: PagePr
             <div className="sm:col-span-3">
               <Stat label="Capabilities">
                 <span className="block max-w-prose whitespace-pre-line">{partner.capabilities}</span>
+              </Stat>
+            </div>
+          ) : null}
+          {partner.previous_engagements ? (
+            <div className="sm:col-span-3">
+              <Stat label="Previous engagements">
+                <span className="block max-w-prose whitespace-pre-line">{partner.previous_engagements}</span>
               </Stat>
             </div>
           ) : null}

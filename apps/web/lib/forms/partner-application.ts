@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requiredPick as pick, requiredText as required, values, type Option } from "@/lib/forms/shared";
+import { requiredPick as pick, requiredText as required, sourceTag, values, type Option } from "@/lib/forms/shared";
 
 /** Grouped by pipeline stage so they line up with what clients ask for. */
 export const EXPERTISE_OPTIONS = [
@@ -49,26 +49,33 @@ const optionalText = (label: string, max: number) =>
     .optional()
     .transform((v) => (v ? v : null));
 
-export const partnerApplicationSchema = z.object({
-  contact_name: required("Name", 120),
-  company_name: required("Organization", 160),
-  email: z
-    .string({ error: "Email is required." })
-    .trim()
-    .toLowerCase()
-    .pipe(z.email("Please enter a valid email address.")),
+/** What the partner offers. A follow-up link (/partner-with-us?t=) saves only these onto the existing partner. */
+export const partnerDetailsSchema = z.object({
   expertise: z
     .array(z.enum(values(EXPERTISE_OPTIONS), { error: "Please choose from the listed areas." }), {
       error: "Please choose at least one area.",
     })
     .min(1, "Please choose at least one area."),
   capabilities: required("Capabilities", 4000),
-  // No column of its own yet; the server action appends it to capabilities.
   previous_engagements: optionalText("Previous engagements", 4000),
   preferred_deal_size: pick("Please choose a typical engagement size.", DEAL_SIZE_OPTIONS),
   availability: pick("Please choose your availability.", AVAILABILITY_OPTIONS),
   geographic_focus: pick("Please choose a geographic focus.", GEOGRAPHIC_FOCUS_OPTIONS),
 });
+
+/** Full application without a link: a new partner. */
+export const partnerApplicationSchema = z
+  .object({
+    contact_name: required("Name", 120),
+    company_name: required("Organization", 160),
+    email: z
+      .string({ error: "Email is required." })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email("Please enter a valid email address.")),
+    source: sourceTag(),
+  })
+  .extend(partnerDetailsSchema.shape);
 
 export type PartnerApplication = z.output<typeof partnerApplicationSchema>;
 export type PartnerApplicationField = keyof z.input<typeof partnerApplicationSchema>;
