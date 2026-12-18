@@ -5,6 +5,8 @@ import type { CompanyType, DossierFact } from "./types";
 
 export type { RefreshOutcome };
 
+type Db = Awaited<ReturnType<typeof requireAdminDb>>;
+
 /** Before the dossier_facts migration runs, pages should still load, just without dossiers. */
 function missingTable(error: { code?: string } | null) {
   return error?.code === "42P01" || error?.code === "PGRST205";
@@ -30,7 +32,14 @@ export async function getDossier(type: CompanyType, id: string) {
  * Pass `kind` to read only public or only private facts; without it every row is returned.
  */
 export async function getDossiers(type: CompanyType, ids?: readonly string[], kind?: "public" | "private") {
-  const db = await requireAdminDb();
+  return readDossiers(await requireAdminDb(), type, ids, kind);
+}
+
+/**
+ * getDossiers without the password check, for a caller that already holds the service-role
+ * client and has its own reason to be trusted (the automatic match run after public intake).
+ */
+export async function readDossiers(db: Db, type: CompanyType, ids?: readonly string[], kind?: "public" | "private") {
   let query = db.from("dossier_facts").select("*").eq("company_type", type);
   if (ids) query = query.in("company_id", ids);
   if (kind) query = query.eq("kind", kind);
