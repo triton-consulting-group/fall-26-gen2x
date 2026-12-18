@@ -112,6 +112,15 @@ const introductions = [
   { id: id(502), match_id: id(405), sent_at: daysAgo(50), outcome: "won", deal_value: 240000, referral_fee: 12000, created_at: daysAgo(51), final_email: "Hi Avery and Quinn,\n\nTorrey Genomics is planning a clinical validation study in San Diego, and Coastal Clinical Partners runs exactly these studies…" },
 ];
 
+// Gen2X ratings for some approved partners (migration 20261204120000_partner_rating).
+// Applied after the insert, so seeding still works on a database without the column yet.
+const ratings = [
+  { id: id(201), rating: 5, rating_note: "Fast turnaround and clear data packages on past discovery intros." },
+  { id: id(204), rating: 4, rating_note: "Strong regulatory work; limited capacity, book early." },
+  { id: id(205), rating: 5, rating_note: "Closed the Torrey Genomics deal; clients liked working with them." },
+  { id: id(203), rating: 3, rating_note: "Good science, slow to reply on the last intro." },
+];
+
 const tables = [
   ["introductions", introductions],
   ["matches", matches],
@@ -138,6 +147,14 @@ async function insert() {
     if (error) throw new Error(`inserting into ${table}: ${error.message}`);
     console.log(`  ${table}: ${rows.length} rows`);
   }
+  for (const { id: partnerId, ...rating } of ratings) {
+    const { error } = await db.from("partners").update(rating).eq("id", partnerId);
+    if (error) {
+      console.log(`  partner ratings skipped (${error.message}). Apply the partner_rating migration to add them.`);
+      return;
+    }
+  }
+  console.log(`  partner ratings: ${ratings.length}`);
 }
 
 try {

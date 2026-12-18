@@ -7,7 +7,7 @@ import { IntakeChecks } from "@/app/components/admin/intake";
 import { PrivateNotes } from "@/app/components/admin/private-notes";
 import { PartnerForm } from "@/app/components/admin/record-forms";
 import { StatusButton } from "@/app/components/admin/status-button";
-import { BackLink, formatDate, matchStatusTone, PageHeader, Panel, partnerStatusTone, Pill, Stat, Tabs } from "@/app/components/admin/ui";
+import { BackLink, formatDate, matchStatusTone, PageHeader, Panel, partnerStatusTone, Pill, Rating, Stat, Tabs } from "@/app/components/admin/ui";
 import { listPrivateNotes } from "@/lib/admin/private-notes-store";
 import { getPartner } from "@/lib/admin/queries";
 import { getSources } from "@/lib/dossier/source-store";
@@ -79,6 +79,17 @@ export default async function PartnerDetailPage({ params, searchParams }: PagePr
           </Stat>
           <Stat label="Availability">{labelFor(AVAILABILITY_OPTIONS, partner.availability)}</Stat>
           <Stat label="Region">{labelFor(GEOGRAPHIC_FOCUS_OPTIONS, partner.geographic_focus)}</Stat>
+          <div className="sm:col-span-3">
+            <Stat label="Gen2X rating">
+              <Rating value={partner.rating} />
+              {partner.rating_note ? <span className="ml-2 text-[#6d7885]">· {partner.rating_note}</span> : null}
+              {!partner.rating ? (
+                <Link href={`/admin/partners/${partner.id}?tab=details`} className="ml-2 text-[#0b7377] hover:underline">
+                  Add a rating
+                </Link>
+              ) : null}
+            </Stat>
+          </div>
           {partner.capabilities ? (
             <div className="sm:col-span-3">
               <Stat label="Capabilities">

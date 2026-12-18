@@ -6,7 +6,7 @@ import {
   EXPERTISE_OPTIONS,
   GEOGRAPHIC_FOCUS_OPTIONS,
 } from "@/lib/forms/partner-application";
-import { CLIENT_STATUSES, INTRO_OUTCOMES, MATCH_STATUSES, PARTNER_STATUSES } from "./schema";
+import { CLIENT_STATUSES, INTRO_OUTCOMES, MATCH_STATUSES, PARTNER_RATINGS, PARTNER_STATUSES } from "./schema";
 import { requiredPick as pick, requiredText as required, values, type Option } from "@/lib/forms/shared";
 
 /** Admin edits may leave a field blank; blanks are stored as null. */
@@ -61,6 +61,8 @@ export const adminPartnerSchema = z.object({
   availability: optionalPick(AVAILABILITY_OPTIONS),
   preferred_deal_size: optionalPick(DEAL_SIZE_OPTIONS),
   geographic_focus: optionalPick(GEOGRAPHIC_FOCUS_OPTIONS),
+  rating: optionalPick(PARTNER_RATINGS).transform((v) => (v ? Number(v) : null)),
+  rating_note: optionalText("Rating note", 1000),
   status: pick("Please choose a status.", PARTNER_STATUSES),
 });
 

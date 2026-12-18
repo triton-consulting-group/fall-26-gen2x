@@ -8,7 +8,7 @@
 // next week's work and live elsewhere.
 
 export const PROMPT_ID = "fit-score";
-export const PROMPT_VERSION = "1.0.0-draft";
+export const PROMPT_VERSION = "1.1.0-draft";
 
 /** The five criteria from the workflow doc, in the order Claude should score them. */
 export const CRITERIA = [
@@ -59,7 +59,7 @@ export const CRITERIA = [
   {
     key: "track_record",
     label: "Track record",
-    question: "How strong is the evidence the partner delivers: certifications (GLP/GMP), FDA inspection history, publications, past Gen2X intros and their outcomes?",
+    question: "How strong is the evidence the partner delivers: certifications (GLP/GMP), FDA inspection history, publications, past Gen2X intros and their outcomes, and Gen2X's own rating of the partner?",
     anchors: [
       "9-10: relevant certifications plus successful past Gen2X deals",
       "6-8: relevant certifications or a solid public record",
@@ -139,6 +139,9 @@ export type FitScorePartner = {
   availability: string | null;
   preferred_deal_size: string | null;
   geographic_focus: string | null;
+  /** Gen2X's own 1-5 rating of the partner, and why. Internal; null = not rated. */
+  rating?: number | null;
+  rating_note?: string | null;
 };
 
 export type PastOutcome = { client: string; outcome: string; note?: string | null };
@@ -203,7 +206,7 @@ Rules:
 2. Every reason must be backed by evidence. List the ids of the facts you used (for example "C2" or "P1-3"). Form fields have no ids; refer to them by name in the reason instead.
 3. If there is not enough information to score a criterion, set "score" to null, say what is missing in "reason", and add it to "missing_information". Never guess a score to fill a gap.
 4. Private notes in <client_notes> and a candidate's <notes> come from Gen2X's own history and outrank public facts when they disagree. Say so in the reason when that happens.
-5. Past Gen2X outcomes count toward track_record. A failed or unresponsive past intro lowers it; a signed deal raises it.
+5. Past Gen2X outcomes and the candidate's "gen2x rating" (Gen2X's own 1-5 rating of working with the partner) count toward track_record. A failed or unresponsive past intro or a rating of 1-2 lowers it; a signed deal or a rating of 4-5 raises it. "not rated" is neither good nor bad.
 6. Score each partner on its own merits. Do not lower a score because another candidate is better.
 7. "risks" are concrete reasons the intro could fail. "questions_for_client" are what Stephane should ask the client before introducing them (for example, start date flexibility or location preferences).
 8. In "recommended", list at most two partner_ids, best first. Leave it empty if no candidate is a real fit; Gen2X would rather make no introduction than a weak one.
@@ -265,6 +268,7 @@ capabilities: ${clean(p.capabilities)}
 preferred deal size: ${clean(p.preferred_deal_size)}
 availability: ${clean(p.availability)}
 geographic focus: ${clean(p.geographic_focus)}
+gen2x rating: ${p.rating ? `${p.rating}/5${p.rating_note ? ` (${clean(p.rating_note)})` : ""}` : "not rated"}
 <facts>
 ${factLines(facts)}
 </facts>
